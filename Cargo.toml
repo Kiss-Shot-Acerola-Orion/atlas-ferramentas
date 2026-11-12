@@ -1,0 +1,9 @@
+[workspace]
+resolver = "3"
+members = ["motor", "motor-wasm"]
+# O app Tauri tem o próprio Cargo.toml e fica fora do workspace (dependências pesadas de sistema).
+exclude = ["app"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"

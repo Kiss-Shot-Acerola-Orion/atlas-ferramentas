@@ -1,0 +1,14 @@
+[package]
+name = "atlas-ferramentas-app"
+description = "Empacota a interface do Atlas Ferramentas como programa de desktop"
+version = "0.1.0"
+edition = "2024"
+
+# Fora do workspace da raiz de propósito (veja o Cargo.toml da raiz).
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }

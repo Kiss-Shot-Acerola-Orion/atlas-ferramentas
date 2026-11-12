@@ -1,0 +1,12 @@
+[package]
+name = "motor-wasm"
+description = "Camada fina que expõe o motor para a interface via WebAssembly"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+motor = { path = "../motor" }
+wasm-bindgen = "0.2"

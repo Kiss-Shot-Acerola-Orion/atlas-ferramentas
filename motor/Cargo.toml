@@ -1,0 +1,8 @@
+[package]
+name = "motor"
+description = "Motor de cálculo do Atlas Ferramentas (Rust puro, sem dependências)"
+version.workspace = true
+edition.workspace = true
+
+# Regra do projeto: o motor não tem dependências externas.
+[dependencies]

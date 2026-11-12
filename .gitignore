@@ -1,0 +1,16 @@
+# Rust
+target/
+
+# Node
+node_modules/
+
+# Gerados (não vão para o git)
+interface/dist/
+interface/src/wasm/
+app/src-tauri/gen/
+
+# Editor / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

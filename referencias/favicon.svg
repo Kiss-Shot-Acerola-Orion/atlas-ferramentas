@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Selo com A: quadrado azul-marinho, A claro e a esfera dourada no topo (o A é desenhado em traço, para não depender de fonte). -->
+  <rect x="2" y="2" width="60" height="60" rx="3" fill="#14294a"/>
+  <path d="M17 50 32 21 47 50M23 40.5H41" fill="none" stroke="#fff" stroke-width="4.2" stroke-linejoin="miter" stroke-linecap="butt"/>
+  <path d="M12.5 50H22M42 50H51.5" fill="none" stroke="#fff" stroke-width="3"/>
+  <circle cx="32" cy="12.5" r="4.2" fill="#e0a93b"/>
+</svg>

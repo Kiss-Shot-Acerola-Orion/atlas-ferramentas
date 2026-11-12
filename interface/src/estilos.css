@@ -1,0 +1,111 @@
+/* Estilos do app (próprios deste projeto). Os tokens de cor/fonte vêm de tokens.css, copiado do site. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 17px/1.6 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.35s, color 0.35s;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+}
+
+.container {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ---------- Botões e campos (mesmos do site) ---------- */
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 22px;
+  border: 1.5px solid var(--btn-bg);
+  border-radius: var(--r);
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font: 600 15px/1 var(--sans);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease), filter 0.2s var(--ease);
+}
+
+.botao:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.botao:active {
+  transform: translateY(1px);
+}
+
+.campo-grupo {
+  display: grid;
+  gap: 4px;
+}
+
+.campo-grupo label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.campo {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px var(--sans);
+  outline: none;
+  transition: border-color 150ms ease;
+}
+
+.campo:focus {
+  border-color: var(--accent-text);
+}
+
+.rotulo {
+  font: 600 12px/1 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
