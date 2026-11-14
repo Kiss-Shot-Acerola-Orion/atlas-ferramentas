@@ -1,9 +1,71 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import init, { simular, ErroCampo } from "../src/wasm/motor_wasm.js";
+import init, { simular, simular_produto, ErroCampo } from "../src/wasm/motor_wasm.js";
 
 await init({ module_or_path: await readFile(new URL("../src/wasm/motor_wasm_bg.wasm", import.meta.url)) });
+
+function carteira(campos = {}) {
+  const c = { produto: "cdb", indice: "prefixado", valor: "10000", aporte: "", prazo: "12", unidade: "meses", inicio: "", fim: "", taxa: "12", cdi: "13,65", ipca: "4,5", selic: "15", tr: "0", mensal: true, ...campos };
+  return simular_produto(c.produto,c.indice,c.valor,c.aporte,c.prazo,c.unidade,c.inicio,c.fim,c.taxa,c.cdi,c.ipca,c.selic,c.tr,c.mensal);
+}
+
+test("Fase 1b preserva A a K, sem aportes", () => {
+  for (const [indice,taxa,valor,dias,liquido,produto] of [
+    ["prefixado","12","10000","365",10990,"cdb"],
+    ["cdi","100","5000","180",5252.39,"cdb"],
+    ["cdi","110","20000","720",25280.05,"cdb"],
+    ["cdi_mais","2","8000","721",10304.70,"cdb"],
+    ["ipca_mais","6","15000","1095",19579.13,"cdb"],
+    ["cdi","90","10000","365",11220.54,"lci"],
+    ["prefixado","12","10000","20",10032.34,"cdb"],
+    ["prefixado","12","10000","181",10462.46,"cdb"],
+    ["prefixado","12","10000","360",10946.10,"cdb"],
+    ["prefixado","12","10000","361",10978.53,"cdb"],
+    ["prefixado","12","10000","30",10072.53,"cdb"],
+  ]) {
+    const r=carteira({indice,taxa,valor,prazo:dias,unidade:"dias",produto});
+    try { assert.ok(Math.abs(r.liquido-liquido)<0.01, `${indice}, dia ${dias}: ${r.liquido}`); } finally { r.free(); }
+  }
+});
+
+test("Fase 1b confere L, M, N, O e P com WASM real", () => {
+  for(const [campos,liquido] of [
+    [{valor:"1000",aporte:"100"},2250.35],
+    [{valor:"5000",aporte:"500",prazo:"24"},18730.55],
+    [{produto:"poupanca",indice:"poupanca"},10616.78],
+    [{produto:"poupanca",indice:"poupanca",tr:"0,1"},10744.88],
+    [{produto:"poupanca",indice:"poupanca",selic:"8"},10560],
+  ]) {
+    const r=carteira(campos);
+    try {
+      assert.ok(Math.abs(r.liquido-liquido)<0.01, `${r.liquido} ≠ ${liquido}`);
+      const ultimo=r.ponto(r.pontos_len()-1);
+      try { assert.equal(ultimo.bruto,r.bruto); assert.equal(ultimo.aplicado,r.aplicado); } finally { ultimo.free(); }
+      assert.equal(r.comparacoes_len(),3);
+    } finally { r.free(); }
+  }
+});
+
+test("Tesouro Selic a 15%: carteira abaixo e acima da isenção, sem deduzir custódia do IR", () => {
+  for(const [valor,bruto,ir,custodia,liquido] of [
+    ["8000",9200,210,0,8990],
+    ["20000",23000,525,22.94,22452.06],
+  ]) {
+    const r=carteira({produto:"tesouro_selic",indice:"selic_mais",taxa:"0",valor});
+    try {for(const [obtido,esperado] of [[r.bruto,bruto],[r.ir,ir],[r.custodia,custodia],[r.liquido,liquido]])assert.ok(Math.abs(obtido-esperado)<0.01,`${obtido} ≠ ${esperado}`);}finally{r.free();}
+  }
+});
+
+test("Fase 1b libera resultados repetidos e preserva erros de produto/datas/aporte", () => {
+  for(let i=0;i<100;i++){const r=carteira({valor:String(1000+i)});try{assert.ok(r.liquido>1000);}finally{r.free();}}
+  for(const [campos,campo] of [
+    [{aporte:"100",unidade:"dias",prazo:"365"},"aporte"],
+    [{produto:"lci",indice:"cdi_mais"},"geral"],
+    [{unidade:"datas",inicio:"2026-02-30",fim:"2027-01-01"},"data_inicio"],
+    [{unidade:"datas",inicio:"2026-01-01",fim:"2025-01-01"},"data_fim"],
+  ]) assert.throws(()=>carteira(campos),e=>{try{assert.equal(e.campo,campo);return true;}finally{e.free();}});
+});
 
 test("WASM preserva os casos A, F e G", () => {
   for (const [campos, esperado] of [

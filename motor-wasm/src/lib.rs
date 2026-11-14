@@ -3,6 +3,8 @@
 
 use motor::{Campo, Formulario, Tipo, Unidade};
 use wasm_bindgen::prelude::*;
+mod carteira;
+pub use carteira::*;
 
 /// Resultado da simulação, com os mesmos campos de `motor::Resultado`.
 #[wasm_bindgen(getter_with_clone)]
@@ -42,6 +44,11 @@ fn erro(campo: &str, mensagem: &str) -> ErroCampo {
 impl From<motor::Erro> for ErroCampo {
     fn from(e: motor::Erro) -> Self {
         let campo = match e.campo {
+            Campo::Aporte => "aporte",
+            Campo::Selic => "selic",
+            Campo::Tr => "tr",
+            Campo::DataInicio => "data_inicio",
+            Campo::DataFim => "data_fim",
             Campo::Valor => "valor",
             Campo::Prazo => "prazo",
             Campo::Taxa => "taxa",

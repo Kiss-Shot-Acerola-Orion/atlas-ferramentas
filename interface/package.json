@@ -9,7 +9,8 @@
     "dev": "npm run wasm:dev && vite",
     "build": "npm run wasm && vite build",
     "preview": "vite preview",
-    "test:wasm": "node --test tests/motor-wasm.test.mjs"
+    "test:wasm": "node --test tests/motor-wasm.test.mjs",
+    "check": "tsc --noEmit"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",

@@ -1,493 +1,73 @@
 <script lang="ts">
-  import init, { simular, prazo_em_dias, ErroCampo, type Resultado } from "./wasm/motor_wasm.js";
-
-  type Tipo = "prefixado" | "cdi" | "cdi_mais" | "ipca_mais";
-  const TIPOS: { valor: Tipo; nome: string; explicacao: string; rotuloTaxa: string }[] = [
-    {
-      valor: "prefixado",
-      nome: "Prefixado",
-      explicacao: "A taxa é combinada na compra e não muda até o vencimento.",
-      rotuloTaxa: "Taxa do título (% ao ano)",
-    },
-    {
-      valor: "cdi",
-      nome: "% do CDI",
-      explicacao: "Rende uma porcentagem do CDI, a taxa de juros que os bancos usam entre si. Ex.: 110% do CDI.",
-      rotuloTaxa: "Porcentagem do CDI (%)",
-    },
-    {
-      valor: "cdi_mais",
-      nome: "CDI + taxa",
-      explicacao: "Rende o CDI mais uma taxa fixa por ano.",
-      rotuloTaxa: "Taxa somada ao CDI (% ao ano)",
-    },
-    {
-      valor: "ipca_mais",
-      nome: "IPCA + taxa",
-      explicacao: "Rende a inflação (IPCA) mais uma taxa fixa por ano.",
-      rotuloTaxa: "Taxa somada à inflação (% ao ano)",
-    },
-  ];
-
-  // Valores iniciais: caso A da tabela de referência (prefixado de 12% por 1 ano).
-  let valor = $state("10.000,00");
-  let prazo = $state("1");
-  let unidade = $state("anos");
-  let tipo = $state<Tipo>("prefixado");
-  let taxa = $state("12");
-  let cdi = $state("13,65");
-  let ipca = $state("4,5");
-  let isento = $state(false);
-
-  let pronto = $state(false);
-  let falhaMotor = $state(false);
-  init()
-    .then(() => (pronto = true))
-    .catch((e) => {
-      falhaMotor = true;
-      console.error(e);
-    });
-
-  const infoTipo = $derived(TIPOS.find((t) => t.valor === tipo)!);
-  const usaCdi = $derived(tipo === "cdi" || tipo === "cdi_mais");
-
-  type Calculo = { resultado: Resultado; erro?: never } | { resultado?: never; erro: { campo: string; mensagem: string } };
-
-  // Recalcula sempre que um campo muda (o motor em Rust faz todas as contas e validações).
-  const calculo = $derived.by((): Calculo | null => {
-    if (!pronto) return null;
-    try {
-      return { resultado: simular(valor, prazo, unidade, tipo, taxa, cdi, ipca, isento) };
-    } catch (e) {
-      if (e instanceof ErroCampo) {
-        try {
-          return { erro: { campo: e.campo, mensagem: e.mensagem } };
-        } finally {
-          e.free();
-        }
-      }
-      console.error(e);
-      return { erro: { campo: "geral", mensagem: "Algo deu errado no cálculo. Confira os campos." } };
-    }
-  });
-  // Libera o resultado anterior no WASM após a tela deixar de usá-lo.
-  $effect(() => {
-    const resultado = calculo?.resultado;
-    return () => resultado?.free();
-  });
-  const dias = $derived(pronto ? prazo_em_dias(prazo, unidade) : undefined);
-  const erroDe = (campo: string) => (calculo?.erro?.campo === campo ? calculo.erro.mensagem : "");
-
-  const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-  const duasCasas = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const ateUmaCasa = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
-  const inteiro = new Intl.NumberFormat("pt-BR");
-  const reais = (x: number) => brl.format(x);
-  const pct = (fracao: number) => `${duasCasas.format(fracao * 100)}%`;
-  const aliquota = (fracao: number) => `${ateUmaCasa.format(fracao * 100)}%`;
-
+  import init from "./wasm/motor_wasm.js";
+  import { calcular } from "./calculo";
+  import { PRODUTOS, INDICES, type Indice } from "./produtos";
+  import { INDICADORES, type IndicadorId } from "./indicadores";
+  import CampoNumero from "./CampoNumero.svelte";
+  import Ajuda from "./Ajuda.svelte";
+  import Resultados from "./Resultados.svelte";
+  let produto = $state("cdb"), indice = $state<Indice>("prefixado");
+  let valor = $state("10.000,00"), aporte = $state("");
+  let prazo = $state("12"), unidade = $state("meses");
+  const hoje = new Date();
+  const iso = (data: Date) => `${data.getFullYear()}-${String(data.getMonth()+1).padStart(2,"0")}-${String(data.getDate()).padStart(2,"0")}`;
+  let inicio = $state(iso(hoje)), fim = $state(iso(new Date(hoje.getFullYear()+1,hoje.getMonth(),hoje.getDate())));
+  let ipcaMensal = $state(true);
+  let taxas = $state<Record<Indice, string>>({ prefixado: "12", cdi: "100", cdi_mais: "1", ipca_mais: "6", selic_mais: "0", poupanca: "0" });
+  let indicadores = $state<Record<IndicadorId, string>>({ cdi: INDICADORES.cdi.valor, ipca: INDICADORES.ipca.valor, selic: INDICADORES.selic.valor, tr: INDICADORES.tr.valor });
+  let pronto = $state(false), falhaMotor = $state(false);
+  init().then(() => pronto = true).catch(e => { falhaMotor = true; console.error(e); });
+  const info = $derived(PRODUTOS[produto]!);
+  const usaCdi = $derived(indice === "cdi" || indice === "cdi_mais");
+  const usados = $derived<IndicadorId[]>([...(usaCdi ? ["cdi" as const] : []), ...(indice === "selic_mais" || produto === "poupanca" ? ["selic" as const] : []), ...(produto === "poupanca" ? ["tr" as const] : []), "ipca"]);
+  const outros = $derived((Object.keys(INDICADORES) as IndicadorId[]).filter(chave => !usados.includes(chave)));
+  const aporteAtivo = $derived(unidade !== "dias" ? aporte : "0");
+  const calculo = $derived(pronto ? calcular({ produto, indice, valor, aporte: aporteAtivo, prazo, unidade, inicio, fim, taxa: taxas[indice], ...indicadores, ipcaMensal }) : null);
+  const erroDe = (campo: string) => calculo?.erro?.campo === campo ? calculo.erro.mensagem : undefined;
+  function mudarProduto(e: Event) {
+    produto = (e.currentTarget as HTMLSelectElement).value;
+    if (!PRODUTOS[produto]!.indices.includes(indice)) indice = PRODUTOS[produto]!.indices[0]!;
+  }
   let escuro = $state(document.documentElement.dataset.theme === "dark");
   function alternarTema() {
-    escuro = !escuro;
-    const tema = escuro ? "dark" : "light";
-    document.documentElement.dataset.theme = tema;
-    try {
-      localStorage.setItem("atlas-tema", tema);
-    } catch {
-      // sem localStorage: o tema vale só nesta sessão
-    }
+    escuro = !escuro; document.documentElement.dataset.theme = escuro ? "dark" : "light";
+    try { localStorage.setItem("atlas-tema", escuro ? "dark" : "light"); } catch { /* tema nesta sessão */ }
   }
+  const ajudaIndicador = (chave: IndicadorId) => ({ cdi: "CDI anualizado, suposto constante. É uma hipótese editável, não uma previsão.", selic: "Meta Selic anual, suposta constante. A taxa além da Selic é combinada pelos fatores de rendimento.", ipca: "IPCA acumulado em 12 meses, usado como hipótese anual de inflação futura.", tr: "Taxa Referencial mensal do período iniciado na data de referência. Suposta igual nos próximos meses." })[chave];
 </script>
 
-{#snippet mensagemErro(campo: string)}
-  {#if erroDe(campo)}
-    <p id="{campo}-erro" class="msg-erro">{erroDe(campo)}</p>
-  {/if}
-{/snippet}
-
-<header class="topo surface">
-  <div class="container topo-linha">
-    <span class="marca">
-      <img src="/favicon.svg" alt="" width="28" height="28" />
-      <span class="marca-nome">Atlas Ferramentas</span>
-    </span>
-    <button
-      class="tema"
-      onclick={alternarTema}
-      aria-label={escuro ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
-      title={escuro ? "Tema claro" : "Tema escuro"}
-    >
-      {escuro ? "☀" : "☾"}
-    </button>
-  </div>
-</header>
-
+<header class="topo surface"><div class="container topo-linha"><span class="marca"><img src="/favicon.svg" alt="" width="30" height="30"/><span>Atlas Ferramentas</span></span><button type="button" class="tema" onclick={alternarTema} aria-label={escuro ? "Mudar para o tema claro" : "Mudar para o tema escuro"}>{escuro ? "☀" : "☾"}</button></div></header>
 <main class="container">
-  <p class="rotulo etiqueta">Calculadora de renda fixa</p>
-  <h1>Quanto rende o seu investimento</h1>
-  <p class="lead muted">
-    Informe um título de renda fixa e veja quanto ele rende, quanto vai de imposto e quanto sobra de verdade.
-  </p>
-
-  <div class="grade">
-    <form class="formulario" onsubmit={(e) => e.preventDefault()} novalidate>
-      <div class="campo-grupo">
-        <label for="valor">Valor investido (R$)</label>
-        <input
-          id="valor"
-          class="campo"
-          inputmode="decimal"
-          autocomplete="off"
-          bind:value={valor}
-          aria-invalid={!!erroDe("valor")}
-          aria-describedby={erroDe("valor") ? "valor-erro" : undefined}
-        />
-        {@render mensagemErro("valor")}
-      </div>
-
-      <div class="campo-grupo">
-        <label for="prazo">Prazo</label>
-        <div class="prazo-linha">
-          <input
-            id="prazo"
-            class="campo"
-            inputmode="decimal"
-            autocomplete="off"
-            bind:value={prazo}
-            aria-invalid={!!erroDe("prazo")}
-            aria-describedby={erroDe("prazo") ? "prazo-dica prazo-erro" : "prazo-dica"}
-          />
-          <select class="campo" bind:value={unidade} aria-label="Unidade do prazo">
-            <option value="dias">dias</option>
-            <option value="meses">meses</option>
-            <option value="anos">anos</option>
-          </select>
-        </div>
-        <p id="prazo-dica" class="dica">
-          {#if dias !== undefined}Equivale a {inteiro.format(dias)} {dias === 1 ? "dia corrido" : "dias corridos"}.{/if}
-        </p>
-        {@render mensagemErro("prazo")}
-      </div>
-
-      <div class="campo-grupo">
-        <label for="tipo">Tipo de título</label>
-        <select id="tipo" class="campo" bind:value={tipo} aria-describedby="tipo-dica">
-          {#each TIPOS as t (t.valor)}
-            <option value={t.valor}>{t.nome}</option>
-          {/each}
-        </select>
-        <p id="tipo-dica" class="dica">{infoTipo.explicacao}</p>
-      </div>
-
-      <div class="campo-grupo">
-        <label for="taxa">{infoTipo.rotuloTaxa}</label>
-        <input
-          id="taxa"
-          class="campo"
-          inputmode="decimal"
-          autocomplete="off"
-          bind:value={taxa}
-          aria-invalid={!!erroDe("taxa")}
-          aria-describedby={erroDe("taxa") ? "taxa-erro" : undefined}
-        />
-        {@render mensagemErro("taxa")}
-      </div>
-
-      {#if usaCdi}
-        <div class="campo-grupo">
-          <label for="cdi">CDI esperado (% ao ano)</label>
-          <input
-            id="cdi"
-            class="campo"
-            inputmode="decimal"
-            autocomplete="off"
-            bind:value={cdi}
-            aria-invalid={!!erroDe("cdi")}
-            aria-describedby={erroDe("cdi") ? "cdi-dica cdi-erro" : "cdi-dica"}
-          />
-          <p id="cdi-dica" class="dica">Suposição sua: quanto o CDI vai render, em média, no período.</p>
-          {@render mensagemErro("cdi")}
-        </div>
-      {/if}
-
-      <div class="campo-grupo">
-        <label for="ipca">IPCA esperado, a inflação (% ao ano)</label>
-        <input
-          id="ipca"
-          class="campo"
-          inputmode="decimal"
-          autocomplete="off"
-          bind:value={ipca}
-          aria-invalid={!!erroDe("ipca")}
-          aria-describedby={erroDe("ipca") ? "ipca-dica ipca-erro" : "ipca-dica"}
-        />
-        <p id="ipca-dica" class="dica">Suposição sua. Serve para calcular o ganho real.</p>
-        {@render mensagemErro("ipca")}
-      </div>
-
-      <label class="caixa">
-        <input type="checkbox" bind:checked={isento} />
-        <span>
-          Isento de imposto de renda (LCI ou LCA)
-          <span class="dica">Sem IR e sem IOF.</span>
-        </span>
-      </label>
+  <p class="etiqueta">Calculadora de renda fixa</p><h1>Veja seu dinheiro crescer.</h1>
+  <div class="layout">
+    <form class="formulario" onsubmit={e => e.preventDefault()} novalidate>
+      <div class="campo-grupo"><label for="produto">O que você quer simular?</label><select id="produto" class="campo" value={produto} onchange={mudarProduto}>{#each Object.entries(PRODUTOS) as [id,p]}<option value={id}>{p.nome}</option>{/each}</select></div>
+      <aside class="sobre" aria-label="Sobre este produto"><h2>Sobre este produto</h2><p>{info.emissor}</p><div class="rotulo-linha"><span>{produto.startsWith("tesouro") ? "Garantia do Tesouro Nacional" : produto === "debenture" ? "Sem FGC" : "Cobertura do FGC"}</span><Ajuda rotulo="garantia" texto={info.garantia}/></div><p>{info.imposto}</p><p class="liquidez">{info.liquidez}</p></aside>
+      <div class="dupla"><CampoNumero id="valor" rotulo="Valor inicial (R$)" bind:valor erro={erroDe("valor")}/><CampoNumero id="aporte" rotulo="Aporte mensal (R$)" bind:valor={aporte} erro={erroDe("aporte")} desativado={unidade === "dias"} explicacao="Opcional. Primeiro aporte após um mês; não há aporte no vencimento. Cada parcela tem seu próprio prazo e impostos."/></div>
+      {#if unidade === "dias"}<p class="nota">Aportes desativados em dias. Use meses inteiros ou datas.</p>{/if}
+      <div class="campo-grupo"><label for="unidade">Como informar o prazo?</label><select id="unidade" class="campo" bind:value={unidade}><option value="meses">Em meses</option><option value="anos">Em anos</option><option value="dias">Em dias</option><option value="datas">Por datas</option></select></div>
+      {#if unidade === "datas"}
+        <div class="campo-grupo"><label for="data_inicio">Data de aplicação</label><input type="date" id="data_inicio" class="campo" min="1900-01-01" max="2400-12-31" bind:value={inicio} aria-invalid={!!erroDe("data_inicio")} aria-describedby={erroDe("data_inicio") ? "data_inicio-erro" : undefined}/>{#if erroDe("data_inicio")}<p class="msg-erro" id="data_inicio-erro">{erroDe("data_inicio")}</p>{/if}</div>
+        <div class="campo-grupo"><label for="data_fim">Data de vencimento</label><input type="date" id="data_fim" class="campo" min="1900-01-01" max="2400-12-31" bind:value={fim} aria-invalid={!!erroDe("data_fim")} aria-describedby={erroDe("data_fim") ? "data_fim-erro" : undefined}/>{#if erroDe("data_fim")}<p class="msg-erro" id="data_fim-erro">{erroDe("data_fim")}</p>{/if}</div>
+      {:else}<CampoNumero id="prazo" rotulo={`Prazo (${unidade})`} bind:valor={prazo} erro={erroDe("prazo")} explicacao="Meses equivalem a 365/12 dias, arredondados. Com aportes, use meses inteiros. Por datas, os dias são contados no calendário."/>{/if}
+      {#if calculo?.resultado}<p class="nota">Equivale a {calculo.resultado.dias.toLocaleString("pt-BR")} dias corridos.</p>{/if}
+      {#if info.indices.length > 1}<div class="campo-grupo"><label for="indice">Como rende?</label><select id="indice" class="campo" bind:value={indice}>{#each info.indices as id}<option value={id}>{INDICES[id].nome}</option>{/each}</select></div>{/if}
+      {#if indice !== "poupanca"}<CampoNumero id="taxa" rotulo={INDICES[indice].taxa} bind:valor={taxas[indice]} erro={erroDe("taxa")} explicacao={indice === "cdi" ? "100 significa 100% do CDI. Cada indexador mantém sua própria taxa." : indice.endsWith("mais") ? "Combina indicador e adicional por multiplicação de fatores. O adicional pode ser zero ou negativo, acima de −100%." : "Taxa fixa ao ano. Cada indexador mantém sua própria taxa ao alternar."}/>{/if}
+      {#if produto === "lci" && indice === "ipca_mais"}<div class="campo-grupo"><div class="rotulo-linha"><label for="atualizacao">Atualização do IPCA</label><Ajuda rotulo="atualização do IPCA" texto="O prazo mínimo da LCI depende da periodicidade de atualização. Confira o contrato; não é a frequência de pagamento de juros."/></div><select id="atualizacao" class="campo" bind:value={ipcaMensal}><option value={true}>Mensal</option><option value={false}>Anual / não mensal</option></select></div>{/if}
+      <div class="indicadores"><p class="etiqueta">Hipóteses editáveis</p>{#each usados as chave}<CampoNumero id={chave} rotulo={INDICADORES[chave].rotulo} bind:valor={indicadores[chave]} erro={erroDe(chave)} explicacao={ajudaIndicador(chave)} referencia={`Referência de ${INDICADORES[chave].data}, edite à vontade.`}/>{/each}</div>
+      {#if outros.length}<details class="hipoteses"><summary>Hipóteses para as comparações</summary>{#each outros as chave}<CampoNumero id={chave} rotulo={INDICADORES[chave].rotulo} bind:valor={indicadores[chave]} erro={erroDe(chave)} explicacao={ajudaIndicador(chave)} referencia={`Referência de ${INDICADORES[chave].data}, edite à vontade.`}/>{/each}</details>{/if}
+      {#if calculo?.erro && outros.some(chave => chave === calculo.erro?.campo)}<p class="msg-erro" role="alert">Abra “Hipóteses para as comparações”: {calculo.erro.mensagem}</p>{/if}
     </form>
-
-    <section class="painel surface" aria-labelledby="titulo-resultado" aria-live="polite">
-      <h2 id="titulo-resultado" class="rotulo">Resultado da simulação</h2>
-
-      {#if falhaMotor}
-        <p class="msg-erro">Não foi possível carregar o motor de cálculo.</p>
-      {:else if !calculo}
-        <p class="muted">Carregando…</p>
-      {:else if calculo.erro}
-        <p class="muted vazio">
-          {calculo.erro.campo === "geral" ? calculo.erro.mensagem : "Corrija o campo indicado para ver o resultado."}
-        </p>
-      {:else}
-        {@const r = calculo.resultado}
-        <p class="destaque-rotulo">Você recebe no vencimento</p>
-        <p class="destaque">{reais(r.liquido)}</p>
-        <p class="muted pequeno">
-          {isento ? "Valor líquido: título isento, sem imposto." : "Valor líquido: o que sobra depois dos impostos."}
-        </p>
-
-        <dl class="linhas">
-          <div>
-            <dt>Taxa do título <span class="dica">antes dos impostos</span></dt>
-            <dd>{pct(r.taxa_efetiva)} ao ano</dd>
-          </div>
-          <div>
-            <dt>Valor bruto <span class="dica">quanto o título vale no fim, antes dos impostos</span></dt>
-            <dd>{reais(r.bruto)}</dd>
-          </div>
-          <div>
-            <dt>Rendimento <span class="dica">o que o dinheiro rendeu</span></dt>
-            <dd>{reais(r.rendimento)}</dd>
-          </div>
-          {#if r.iof > 0}
-            <div>
-              <dt>
-                IOF ({aliquota(r.percentual_iof)} do rendimento)
-                <span class="dica">imposto cobrado quando se resgata antes de 30 dias</span>
-              </dt>
-              <dd>−&nbsp;{reais(r.iof)}</dd>
-            </div>
-          {/if}
-          <div>
-            {#if isento}
-              <dt>Imposto de renda</dt>
-              <dd>isento</dd>
-            {:else}
-              <dt>
-                Imposto de renda ({aliquota(r.aliquota_ir)})
-                <span class="dica">a alíquota cai quanto mais tempo o dinheiro fica aplicado</span>
-              </dt>
-              <dd>−&nbsp;{reais(r.ir)}</dd>
-            {/if}
-          </div>
-        </dl>
-
-        <dl class="linhas">
-          <div>
-            <dt>Rentabilidade líquida <span class="dica">depois dos impostos</span></dt>
-            <dd>{pct(r.rentabilidade_periodo)} no período<br />{pct(r.rentabilidade_ano)} ao ano</dd>
-          </div>
-          <div>
-            <dt>Inflação no período <span class="dica">pelo IPCA que você supôs</span></dt>
-            <dd>{pct(r.inflacao_periodo)}</dd>
-          </div>
-          <div>
-            <dt>Ganho real <span class="dica">quanto sobra depois de descontar a inflação</span></dt>
-            <dd>{pct(r.ganho_real)}</dd>
-          </div>
-          <div>
-            <dt>Em dinheiro de hoje <span class="dica">o que o valor líquido compraria hoje</span></dt>
-            <dd>{reais(r.poder_de_compra)}</dd>
-          </div>
-        </dl>
-
-        {#if r.aviso}
-          <p class="alerta" role="note">{r.aviso}</p>
-        {/if}
-      {/if}
-    </section>
+    <div class="coluna-resultado">
+      {#if falhaMotor}<p class="msg-erro" role="alert">Não foi possível carregar o motor de cálculo. Feche e abra o aplicativo.</p>
+      {:else if !pronto}<p role="status">Carregando o motor…</p>
+      {:else if calculo?.erro}<section class="resumo-vazio surface" aria-live="polite"><h2>Resultado da simulação</h2><p>{calculo.erro.campo === "geral" ? calculo.erro.mensagem : "Corrija o campo indicado para ver o resultado."}</p></section>
+      {:else if calculo?.resultado}<Resultados r={calculo.resultado} nome={info.nome} {usaCdi} tesouro={!!info.custodia} temAportes={aporteAtivo !== "" && aporteAtivo !== "0"}/>{/if}
+    </div>
   </div>
-
-  <ul class="avisos muted">
-    <li>Simulação educativa: não é recomendação de investimento.</li>
-    <li>CDI e IPCA são suposições de quem preenche; os valores reais vão ser diferentes.</li>
-    <li>Nesta versão, os dias úteis são aproximados (252 por ano) e não há taxa de custódia.</li>
-  </ul>
+  <footer class="avisos"><span>Simulação educativa, sem recomendação de investimento.</span><details><summary>Saiba mais</summary><p>Indicadores são hipóteses constantes, não previsões. Referências consultadas em 14/11/2026: Selic 14/11, CDI e TR 12/11, IPCA referente a outubro. Os valores são editáveis.</p><p>Usamos 365 dias por ano e dias úteis aproximados. Por datas, aportes e aniversários usam o calendário, mas a remuneração dos títulos continua aproximada. Regras atuais, sem reconstrução de regimes históricos.</p><p>Custódia estimada sobre a curva, sem preço de mercado ou taxa da instituição. A isenção considera só esta carteira; outros investimentos podem consumir o limite. Sem resgate antecipado, juros semestrais ou marcação a mercado.</p><p>Poupança: somente aniversários completos. Depósitos nos dias 29–31 têm aniversário no dia 1º do mês seguinte. O modo numérico usa meses aproximados.</p><p>Fontes: <a href="https://www.bcb.gov.br/estatisticas/remuneradepositospoupanca" target="_blank" rel="noreferrer">Banco Central</a>, <a href="https://www.tesourodireto.com.br/b/impostos-e-taxas-no-tesouro-direto" target="_blank" rel="noreferrer">Tesouro Direto</a> e <a href="https://www.fgc.org.br/sobre-garantia-fgc" target="_blank" rel="noreferrer">FGC</a>.</p></details></footer>
 </main>
 
 <style>
-  .topo {
-    border-bottom: 1px solid var(--line-2);
-  }
-  .topo-linha {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 64px;
-  }
-  .marca {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .marca-nome {
-    font: 400 24px/1 var(--serif);
-  }
-  .tema {
-    width: 38px;
-    height: 38px;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
-    background: transparent;
-    color: var(--ink);
-    font-size: 18px;
-    cursor: pointer;
-  }
-  main {
-    padding-top: 56px;
-    padding-bottom: 64px;
-  }
-  .etiqueta {
-    color: var(--accent-text);
-    margin-bottom: 14px;
-  }
-  h1 {
-    font-size: clamp(34px, 5vw, 52px);
-    line-height: 1.1;
-  }
-  .lead {
-    max-width: 56ch;
-    margin-top: 16px;
-    font-size: 19px;
-  }
-  .grade {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 40px;
-    margin-top: 40px;
-  }
-  .formulario {
-    display: grid;
-    gap: 22px;
-  }
-  .prazo-linha {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 130px;
-    gap: 10px;
-  }
-  .dica {
-    display: block;
-    color: var(--muted);
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 1.45;
-  }
-  .dica:empty {
-    display: none;
-  }
-  .msg-erro {
-    color: var(--erro);
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .campo[aria-invalid="true"] {
-    border-color: var(--erro);
-  }
-  .caixa {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    font-size: 15px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .caixa input {
-    width: 18px;
-    height: 18px;
-    margin: 3px 0 0;
-    accent-color: var(--accent);
-  }
-  .painel {
-    padding: 28px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r);
-    box-shadow: var(--card-shadow);
-  }
-  .painel h2 {
-    color: var(--accent-text);
-  }
-  .destaque-rotulo {
-    margin-top: 22px;
-    font-size: 15px;
-    font-weight: 600;
-  }
-  .destaque {
-    margin-top: 4px;
-    font: 400 clamp(38px, 5vw, 50px) / 1.05 var(--serif);
-    color: var(--accent-text);
-    font-variant-numeric: tabular-nums;
-  }
-  .pequeno {
-    margin-top: 6px;
-    font-size: 14px;
-  }
-  .vazio {
-    margin-top: 22px;
-  }
-  .linhas {
-    margin: 22px 0 0;
-    border-top: 1px solid var(--line-2);
-  }
-  .linhas div {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    flex-wrap: wrap; /* sem espaço, o número desce para baixo do rótulo */
-    gap: 4px 16px;
-    padding: 11px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .linhas dt {
-    flex: 1 1 11em;
-    font-size: 15px;
-    font-weight: 600;
-  }
-  .linhas dd {
-    margin: 0 0 0 auto;
-    text-align: right;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .alerta {
-    margin-top: 20px;
-    padding: 12px 14px;
-    border: 1px solid var(--line-2);
-    border-left: 3px solid var(--accent-text);
-    border-radius: var(--r);
-    font-size: 14px;
-  }
-  .avisos {
-    margin: 40px 0 0;
-    padding: 18px 0 0 18px;
-    border-top: 1px solid var(--line-2);
-    font-size: 14px;
-  }
-  @media (max-width: 860px) {
-    .grade {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  @media (max-width: 420px) {
-    .painel {
-      padding: 20px;
-    }
-  }
+  .topo{border-bottom:1px solid var(--line-2)}.topo-linha{display:flex;align-items:center;justify-content:space-between;height:68px}.marca{display:flex;align-items:center;gap:12px;font:400 25px var(--serif)}.tema{width:40px;height:40px;border:1px solid var(--line-2);border-radius:var(--r);background:transparent;color:var(--ink);font-size:20px;cursor:pointer}main{padding-top:40px;padding-bottom:40px}h1{font-size:clamp(34px,5vw,46px);line-height:1.1;margin:8px 0 36px}.layout{display:grid;grid-template-columns:310px minmax(0,1fr);gap:48px;align-items:start}.formulario{display:grid;gap:20px;min-width:0}.dupla{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.sobre{padding:16px;background:var(--bg-2);border-left:2px solid var(--accent-text);font-size:13px;line-height:1.5}.sobre h2{font:600 13px var(--sans);margin-bottom:10px}.sobre p+p{margin-top:7px}.sobre .rotulo-linha{margin:8px 0;justify-content:space-between}.liquidez{color:var(--muted)}.nota{font-size:12px;color:var(--muted);margin-top:-12px}.indicadores{display:grid;gap:18px}.indicadores .etiqueta{margin-bottom:-6px}.hipoteses :global(.campo-grupo){margin-top:18px}.coluna-resultado{min-width:0}.resumo-vazio{padding:28px;border:1px solid var(--line-2)}.resumo-vazio h2{font-size:24px;margin-bottom:16px}.avisos{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:baseline;border-top:1px solid var(--line);margin-top:36px;padding-top:18px;font-size:13px;color:var(--muted)}.avisos details{border:0;padding:0;flex:1 1 130px}.avisos p{margin-top:12px;max-width:90ch}.avisos summary{text-decoration:underline}.etiqueta{font:600 11px var(--sans);text-transform:uppercase;letter-spacing:.1em;color:var(--accent-text)}@media(max-width:860px){.layout{grid-template-columns:1fr;gap:30px}.formulario{max-width:none}.indicadores{grid-template-columns:1fr 1fr}.indicadores .etiqueta{grid-column:1/-1}}@media(max-width:500px){main{padding-top:28px}.layout{gap:26px}.indicadores{grid-template-columns:1fr}.marca{font-size:22px}h1{margin-bottom:28px}}
 </style>

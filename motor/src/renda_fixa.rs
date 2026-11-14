@@ -95,6 +95,11 @@ pub struct Resultado {
 /// Campo da tela a que um erro se refere.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Campo {
+    Aporte,
+    Selic,
+    Tr,
+    DataInicio,
+    DataFim,
     Valor,
     Prazo,
     Taxa,

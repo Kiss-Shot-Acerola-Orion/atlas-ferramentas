@@ -18,19 +18,23 @@ motor (Rust puro)  ->  motor-wasm (WebAssembly)  ->  interface (Svelte)  ->  app
 | `app/` | Tauri 2: empacota a interface como programa de desktop. |
 | `referencias/` | Cópias do site (tokens de cor, DESIGN.md, fontes, favicon). Só consulta. |
 
-## Calculadora de renda fixa (Fase 1)
+## Calculadora de renda fixa (Fases 1 e 1b)
 
-A pessoa informa um título (prefixado, % do CDI, CDI + taxa ou IPCA + taxa), o valor, o prazo e as suposições de CDI e IPCA. A tela mostra o valor bruto, o IOF (antes de 30 dias), o IR com a alíquota, o **valor líquido**, a rentabilidade líquida, a inflação no período, o ganho real e o valor em dinheiro de hoje. O resultado muda enquanto a pessoa digita.
+A pessoa escolhe CDB/LC/RDB, LCI, LCA, Tesouro Selic, Tesouro Prefixado, Tesouro IPCA+, debênture incentivada ou poupança. O produto determina indexadores, impostos e custódia. Aceita valor inicial, aportes mensais opcionais e prazo em dias, meses, anos ou datas. Os indicadores datados ficam preenchidos e podem ser editados. O resultado muda enquanto a pessoa digita.
+
+O líquido e os gráficos ficam visíveis; detalhes, comparações numéricas e tabela mensal começam recolhidos. Inclui equivalência de taxas, ganho real, comparação automática com três referências e taxa líquida equivalente mensal/anual. Cada indexador preserva sua própria taxa ao alternar.
 
 | Arquivo do motor | O que tem |
 |---|---|
 | `motor/src/renda_fixa.rs` | As contas (`simular`), a validação e a conversão de prazo em dias. |
 | `motor/src/tabelas.rs` | IR, IOF e prazo mínimo de LCI/LCA, cada tabela com fonte oficial e data de vigência. |
 | `motor/src/formulario.rs` | Leitura dos campos digitados (números no padrão brasileiro, campos vazios). |
+| `motor/src/carteira.rs` | Produtos, parcelas, custódia, poupança, fluxo de aportes, equivalência e evolução. |
+| `motor/src/calendario.rs` | Datas civis, meses curtos e base de aniversários. |
 
-**Convenção simplificada desta fase:** dias corridos, ano de 365 dias e 252 dias úteis por ano distribuídos igualmente. Dias úteis reais, dados automáticos de CDI/IPCA e taxa de custódia ficam para fases futuras.
+**Convenção simplificada:** dias corridos, ano de 365 dias e 252 dias úteis por ano distribuídos igualmente. O modo por datas usa calendário real para aportes e aniversários, mas não para dias úteis da remuneração. A custódia é estimada diariamente sobre o saldo pela curva, com isenção agregada no Tesouro Selic. Não há acesso à rede, preços de mercado ou dados automáticos. Fórmulas, limites e fontes oficiais estão em [docs/fase1b.md](docs/fase1b.md).
 
-**Testes:** `cargo test` roda os 11 casos de referência (A a K) com tolerância de R$ 0,01, as bordas das tabelas, cada erro de validação, a leitura de números e a conversão de prazo.
+**Testes:** `cargo test` preserva A a K e confere L a P, custódia, equivalência, impostos por parcela, datas, aniversários, limites e leitura de números. `npm run test:wasm` na interface testa o WASM real. L e M usam os resultados recalculados e autorizados, com as diferenças originais documentadas.
 
 Decisões que podem ser revistas e as fontes oficiais das tabelas: `docs/decisoes-fase1.md`.
 
@@ -53,12 +57,16 @@ Decisões que podem ser revistas e as fontes oficiais das tabelas: `docs/decisoe
 | `cd interface && npm run dev` | Compila o WASM e abre a interface no navegador (http://localhost:5173). |
 | `cd interface && npm run build` | Compila o WASM e gera a interface final em `interface/dist`. |
 | `cd interface && npm run test:wasm` | Após o build, testa o WASM real no Node, incluindo valores de referência e entradas inválidas. |
+| `cd interface && npm run check` | Confere os tipos dos arquivos TypeScript. |
 | `cd app && npm install` | Baixa o Tauri CLI (uma vez). |
 | `cd app && npm run tauri dev` | Abre o app de desktop em modo de desenvolvimento. |
+| `cd app && npm run tauri build -- --debug --no-bundle` | Atualiza o executável local com a interface embutida, sem gerar instalador. |
+
+Neste PC, o atalho **Abrir Atlas Ferramentas** na pasta principal abre o executável compilado sem terminal ou servidor de desenvolvimento. Ele só recebe alterações depois de recompilar o app; o executável e o atalho não são distribuídos pelo Git.
 
 ## Identidade visual
 
-Marinho e ouro, tema claro por padrão e escuro opcional. Os tokens vêm do site (`referencias/global.css` -> `interface/src/tokens.css`).
+Marinho e ouro, tema claro por padrão e escuro opcional. Os tokens vêm do site (`referencias/global.css` -> `interface/src/tokens.css`). A organização aprovada e os aliases de cores dos gráficos estão em `DESIGN.md`.
 
 Veja `CLAUDE.md` para as regras de trabalho do projeto.
 
