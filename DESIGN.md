@@ -5,9 +5,9 @@ A identidade continua sendo a do site, copiada em `referencias/DESIGN.md`: marin
 ## Organização aprovada em 14/11/2026
 
 - Prévia: `interface/previa-fase1b.html`. É um estudo estático com comparações ilustrativas, não o aplicativo.
-- Formulário de 310 px à esquerda e resultado à direita. Abaixo de 860 px, uma coluna.
+- Página usa toda a largura, com margens laterais responsivas. Formulário de 300 px à esquerda e resultado no espaço restante. Abaixo de 860 px, uma coluna; a partir de 1250 px, comparações e inflação ficam lado a lado. Campos pareados reservam a mesma altura de rótulo, inclusive com quebra de linha e ajuda.
 - Valor líquido e barra de destino em superfície invertida (marinho no claro, gelo no escuro).
-- Evolução com saldo bruto em linha contínua de destaque e aplicado em linha tracejada neutra. Rótulos e tabela tornam as séries distinguíveis sem depender da cor.
+- Evolução compara os saldos líquidos da simulação, Poupança, Tesouro Selic e CDB 100% do CDI, sempre com o mesmo cronograma de depósitos. Ouro destaca a simulação; traçados diferentes e legenda com valores distinguem as referências. Um controle de prazo permite consultar os pontos por teclado ou toque. O eixo vertical ajusta o intervalo para tornar as diferenças visíveis, com aviso explícito. Os pontos estimam cada horizonte sem representar preço de venda antecipada.
 - Comparação em barras horizontais: apenas a simulação escolhida recebe destaque; nenhuma é rotulada como melhor.
 - Rendimento e inflação são barras com centro em zero, incluindo perdas e deflação. O ganho real é calculado pelo motor, não pela diferença das barras.
 - Valores detalhados, tabela de comparação e tabela mensal começam recolhidos. Explicações ficam em botões “?” que abrem por mouse, Enter/Espaço ou toque, fecham ao perder foco ou com Escape.

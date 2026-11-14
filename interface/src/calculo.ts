@@ -1,7 +1,7 @@
 import { simular_produto, ErroCampo, type ResultadoCarteira } from "./wasm/motor_wasm.js";
 
 export interface Campos { produto: string; indice: string; valor: string; aporte: string; prazo: string; unidade: string; inicio: string; fim: string; taxa: string; cdi: string; ipca: string; selic: string; tr: string; ipcaMensal: boolean }
-export interface Ponto { dia: number; aplicado: number; bruto: number; rendimento: number }
+export interface Ponto { dia: number; aplicado: number; bruto: number; rendimento: number; liquido:number; poupanca:number; tesouro_selic:number; cdb:number }
 export interface Comparacao { nome: string; liquido: number; diferenca: number }
 const NUMEROS = ["dias", "aplicado", "bruto", "rendimento", "iof", "ir", "ir_efetivo", "custodia", "liquido", "taxa_efetiva", "rentabilidade_periodo", "rentabilidade_ano", "rentabilidade_mes", "inflacao_periodo", "ganho_real", "poder_de_compra", "cdi_acumulado"] as const;
 export type Dados = Record<typeof NUMEROS[number], number> & { aviso?: string; equivalente?: number; equivalente_cdi: boolean; equivalente_isento: boolean; pontos: Ponto[]; comparacoes: Comparacao[] };
@@ -12,7 +12,7 @@ function copiar(r: ResultadoCarteira): Dados {
   const pontos: Ponto[] = [], comparacoes: Comparacao[] = [];
   for (let i = 0; i < r.pontos_len(); i++) {
     const p = r.ponto(i)!;
-    try { pontos.push({ dia: p.dia, aplicado: p.aplicado, bruto: p.bruto, rendimento: p.rendimento }); } finally { p.free(); }
+    try { pontos.push({ dia: p.dia, aplicado: p.aplicado, bruto: p.bruto, rendimento: p.rendimento, liquido:p.liquido, poupanca:p.poupanca, tesouro_selic:p.tesouro_selic, cdb:p.cdb }); } finally { p.free(); }
   }
   for (let i = 0; i < r.comparacoes_len(); i++) {
     const c = r.comparacao(i)!;

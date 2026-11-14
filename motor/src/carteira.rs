@@ -90,6 +90,10 @@ struct Agenda {
 }
 #[derive(Clone, Debug)]
 pub struct Ponto {
+    pub liquido: f64,
+    pub poupanca: f64,
+    pub tesouro_selic: f64,
+    pub cdb: f64,
     pub dia: u32,
     pub aplicado: f64,
     pub bruto: f64,
@@ -348,8 +352,13 @@ fn impostos(rendimento: f64, dias: u32, isento: bool) -> (f64, f64) {
 }
 
 fn custodia(p: &Pedido, agenda: &Agenda, taxa: f64) -> f64 {
+    *custodia_diaria(p, agenda, taxa).last().unwrap_or(&0.0)
+}
+
+fn custodia_diaria(p: &Pedido, agenda: &Agenda, taxa: f64) -> Vec<f64> {
+    let mut custos = vec![0.0; agenda.dias as usize + 1];
     if !p.produto.tesouro() {
-        return 0.0;
+        return custos;
     }
     // Estimativa em dias corridos, com saldo pela curva; sem PU/feriados/marcação a mercado.
     let crescimento = (1.0 + taxa).powf(1.0 / 365.0);
@@ -364,12 +373,13 @@ fn custodia(p: &Pedido, agenda: &Agenda, taxa: f64) -> f64 {
     for dia in 1..=agenda.dias {
         saldo *= crescimento;
         custo += (saldo - isencao).max(0.0) * tabelas::CUSTODIA_ANO / 365.0;
+        custos[dia as usize] = custo;
         if parcela < agenda.parcelas.len() && agenda.parcelas[parcela].dia == dia {
             saldo += agenda.parcelas[parcela].valor;
             parcela += 1;
         }
     }
-    custo
+    custos
 }
 
 /// Valor de resgate em função do log do fator anual. Usado para equivalência e taxa do fluxo.
@@ -535,6 +545,10 @@ pub fn simular(p: &Pedido) -> Result<Resultado, Erro> {
             return Err(falha_numerica());
         }
         pontos.push(Ponto {
+            liquido: 0.0,
+            poupanca: 0.0,
+            tesouro_selic: 0.0,
+            cdb: 0.0,
             dia,
             aplicado,
             bruto,
@@ -559,6 +573,55 @@ pub fn simular(p: &Pedido) -> Result<Resultado, Erro> {
             liquido,
             diferenca: liquido - r.liquido,
         });
+    }
+    let modelos = [
+        *p,
+        Pedido {
+            produto: Produto::Poupanca,
+            indexador: Indexador::Poupanca,
+            taxa: 0.0,
+            ..*p
+        },
+        Pedido {
+            produto: Produto::TesouroSelic,
+            indexador: Indexador::SelicMais,
+            taxa: 0.0,
+            ..*p
+        },
+        Pedido {
+            produto: Produto::Cdb,
+            indexador: Indexador::Cdi,
+            taxa: 100.0,
+            ..*p
+        },
+    ];
+    for (indice, modelo) in modelos.iter().enumerate() {
+        let taxa = taxa_ano(modelo)?;
+        let custos = custodia_diaria(modelo, &agenda, taxa);
+        for ponto in &mut pontos {
+            // Inclui os depósitos realizados até este ponto do cronograma contratado.
+            let liquido: f64 = agenda
+                .parcelas
+                .iter()
+                .filter(|a| a.dia <= ponto.dia)
+                .map(|a| {
+                    let bruto = bruto_parcela(modelo, a, ponto.dia, taxa);
+                    let (iof, ir) =
+                        impostos(bruto - a.valor, ponto.dia - a.dia, modelo.produto.isento());
+                    bruto - iof - ir
+                })
+                .sum::<f64>()
+                - custos[ponto.dia as usize];
+            if !liquido.is_finite() {
+                return Err(falha_numerica());
+            }
+            match indice {
+                0 => ponto.liquido = liquido,
+                1 => ponto.poupanca = liquido,
+                2 => ponto.tesouro_selic = liquido,
+                _ => ponto.cdb = liquido,
+            }
+        }
     }
     let equivalente_isento = !p.produto.isento();
     let equivalente_cdi = equivalente_isento || p.indexador != Indexador::Prefixado;
@@ -952,5 +1015,52 @@ mod testes {
             })
             .is_err()
         );
+    }
+
+    #[test]
+    fn curvas_liquidas_conferem_com_os_resultados_finais() {
+        for aporte in [0.0, 100.0] {
+            let r = simular(&Pedido {
+                aporte,
+                produto: Produto::TesouroPrefixado,
+                ..pedido()
+            })
+            .unwrap();
+            let inicio = &r.pontos[0];
+            for valor in [
+                inicio.liquido,
+                inicio.poupanca,
+                inicio.tesouro_selic,
+                inicio.cdb,
+            ] {
+                centavo(valor, 10000.0);
+            }
+            let fim = r.pontos.last().unwrap();
+            centavo(fim.liquido, r.resumo.liquido);
+            for (valor, comparacao) in [fim.poupanca, fim.tesouro_selic, fim.cdb]
+                .into_iter()
+                .zip(&r.comparacoes)
+            {
+                centavo(valor, comparacao.liquido);
+            }
+            assert!(fim.liquido < fim.bruto);
+        }
+    }
+
+    #[test]
+    fn ponto_intermediario_sem_aporte_equivale_ao_mesmo_prazo() {
+        let p = pedido();
+        let r = simular(&p).unwrap();
+        let meio = &r.pontos[6];
+        let curto = simular(&Pedido {
+            prazo: Prazo::Numerico {
+                numero: f64::from(meio.dia),
+                unidade: Unidade::Dias,
+            },
+            ..p
+        })
+        .unwrap();
+        centavo(meio.liquido, curto.resumo.liquido);
+        centavo(meio.tesouro_selic, curto.comparacoes[1].liquido);
     }
 }

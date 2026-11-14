@@ -32,6 +32,10 @@ pub struct ResultadoCarteira {
 }
 #[wasm_bindgen(getter_with_clone)]
 pub struct PontoCarteira {
+    pub liquido: f64,
+    pub poupanca: f64,
+    pub tesouro_selic: f64,
+    pub cdb: f64,
     pub dia: u32,
     pub aplicado: f64,
     pub bruto: f64,
@@ -51,6 +55,10 @@ impl ResultadoCarteira {
     }
     pub fn ponto(&self, indice: usize) -> Option<PontoCarteira> {
         self.pontos.get(indice).map(|p| PontoCarteira {
+            liquido: p.liquido,
+            poupanca: p.poupanca,
+            tesouro_selic: p.tesouro_selic,
+            cdb: p.cdb,
             dia: p.dia,
             aplicado: p.aplicado,
             bruto: p.bruto,

@@ -41,7 +41,14 @@ test("Fase 1b confere L, M, N, O e P com WASM real", () => {
     try {
       assert.ok(Math.abs(r.liquido-liquido)<0.01, `${r.liquido} ≠ ${liquido}`);
       const ultimo=r.ponto(r.pontos_len()-1);
-      try { assert.equal(ultimo.bruto,r.bruto); assert.equal(ultimo.aplicado,r.aplicado); } finally { ultimo.free(); }
+      try {
+        assert.equal(ultimo.bruto,r.bruto); assert.equal(ultimo.aplicado,r.aplicado);
+        assert.ok(Math.abs(ultimo.liquido-r.liquido)<0.01);
+        for(const [i,valor] of [ultimo.poupanca,ultimo.tesouro_selic,ultimo.cdb].entries()) {
+          const comparacao=r.comparacao(i);
+          try{assert.ok(Math.abs(valor-comparacao.liquido)<0.01);}finally{comparacao.free();}
+        }
+      } finally { ultimo.free(); }
       assert.equal(r.comparacoes_len(),3);
     } finally { r.free(); }
   }
