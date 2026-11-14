@@ -119,7 +119,7 @@ pub(crate) fn erro(campo: Campo, mensagem: &'static str) -> Erro {
 pub fn simular(e: &Entrada) -> Result<Resultado, Erro> {
     validar(e)?;
 
-    let i = taxa_efetiva(e);
+    let i = taxa_efetiva(e)?;
     let anos = f64::from(e.dias) / DIAS_NO_ANO;
     let bruto = e.valor * (1.0 + i).powf(anos);
     let rendimento = bruto - e.valor;
@@ -161,9 +161,17 @@ pub fn simular(e: &Entrada) -> Result<Resultado, Erro> {
     };
 
     let numeros = [
+        r.taxa_efetiva,
         r.bruto,
+        r.rendimento,
+        r.percentual_iof,
+        r.iof,
+        r.aliquota_ir,
+        r.ir,
         r.liquido,
+        r.rentabilidade_periodo,
         r.rentabilidade_ano,
+        r.inflacao_periodo,
         r.ganho_real,
         r.poder_de_compra,
     ];
@@ -178,19 +186,26 @@ pub fn simular(e: &Entrada) -> Result<Resultado, Erro> {
 }
 
 /// Taxa efetiva ao ano (fração), antes de impostos.
-fn taxa_efetiva(e: &Entrada) -> f64 {
+fn taxa_efetiva(e: &Entrada) -> Result<f64, Erro> {
     let taxa = e.taxa / 100.0;
     let cdi = e.cdi / 100.0;
-    match e.tipo {
+    Ok(match e.tipo {
         Tipo::Prefixado => taxa,
         Tipo::PercentualCdi => {
             // A porcentagem incide sobre a taxa diária do CDI.
             let cdi_dia = (1.0 + cdi).powf(1.0 / DIAS_UTEIS_NO_ANO) - 1.0;
-            (1.0 + cdi_dia * taxa).powf(DIAS_UTEIS_NO_ANO) - 1.0
+            let fator_dia = 1.0 + cdi_dia * taxa;
+            if fator_dia <= 0.0 {
+                return Err(erro(
+                    Campo::Taxa,
+                    "Este percentual com o CDI informado gera um fator diário inválido. Confira as taxas.",
+                ));
+            }
+            fator_dia.powf(DIAS_UTEIS_NO_ANO) - 1.0
         }
         Tipo::CdiMais => (1.0 + cdi) * (1.0 + taxa) - 1.0,
         Tipo::IpcaMais => (1.0 + e.ipca / 100.0) * (1.0 + taxa) - 1.0,
-    }
+    })
 }
 
 fn maior_que_menos_100(x: f64) -> bool {
@@ -243,29 +258,20 @@ fn aviso_prazo_minimo(e: &Entrada) -> Option<String> {
     if !e.isento {
         return None;
     }
-    let (meses, texto) = if e.tipo == Tipo::IpcaMais {
-        (
+    if e.tipo == Tipo::IpcaMais {
+        let minimo = prazo_em_dias(tabelas::PRAZO_MINIMO_LCI_INFLACAO_MESES, Unidade::Meses);
+        return (f64::from(e.dias) < minimo).then(|| format!(
+            "Confira o tipo e a atualização do título: o prazo mínimo é de {} meses (LCA) e {} meses (LCI com atualização mensal pela inflação). A opção de isenção não distingue esses títulos. Abaixo do prazo aplicável, o cálculo é apenas ilustrativo.",
             tabelas::PRAZO_MINIMO_LCA_INFLACAO_MESES,
-            format!(
-                "LCI e LCA corrigidas pela inflação têm prazo mínimo de {} meses (LCA) e {} meses (LCI)",
-                tabelas::PRAZO_MINIMO_LCA_INFLACAO_MESES,
-                tabelas::PRAZO_MINIMO_LCI_INFLACAO_MESES
-            ),
-        )
-    } else {
-        (
-            tabelas::PRAZO_MINIMO_MESES,
-            format!(
-                "LCI e LCA têm prazo mínimo de {} meses",
-                tabelas::PRAZO_MINIMO_MESES
-            ),
-        )
-    };
-    let minimo = prazo_em_dias(meses, Unidade::Meses);
+            tabelas::PRAZO_MINIMO_LCI_INFLACAO_MESES
+        ));
+    }
+    let minimo = prazo_em_dias(tabelas::PRAZO_MINIMO_MESES, Unidade::Meses);
     (f64::from(e.dias) < minimo).then(|| {
         format!(
-            "{texto}, pelas regras do Conselho Monetário Nacional. Com um prazo menor, \
-             este título não existe no mercado: o cálculo serve só como ilustração."
+            "LCI e LCA têm prazo mínimo de {} meses, pelas regras do Conselho Monetário Nacional. Com um prazo menor, \
+             este título não existe no mercado: o cálculo serve só como ilustração.",
+            tabelas::PRAZO_MINIMO_MESES
         )
     })
 }
@@ -496,8 +502,13 @@ mod testes {
     fn aviso_de_prazo_minimo_para_isento_com_inflacao_abaixo_de_12_meses() {
         let aviso = |dias| caso(Tipo::IpcaMais, 5.0, 10_000.0, dias, true).aviso;
         let texto = aviso(364).unwrap();
-        assert!(texto.contains("12 meses (LCA)") && texto.contains("36 meses (LCI)"));
-        assert_eq!(aviso(365), None);
+        assert!(
+            texto.contains("12 meses (LCA)")
+                && texto.contains("36 meses (LCI com atualização mensal")
+        );
+        assert!(aviso(365).unwrap().contains("atualização mensal"));
+        assert!(aviso(1094).is_some());
+        assert_eq!(aviso(1095), None);
     }
 
     #[test]
@@ -602,6 +613,27 @@ mod testes {
             ..entrada_valida()
         };
         assert_eq!(campo_do_erro(e), Campo::Geral);
+    }
+
+    #[test]
+    fn inflacao_que_estoura_o_periodo_nao_devolve_infinito() {
+        let e = Entrada {
+            ipca: 1e308,
+            dias: PRAZO_MAXIMO_DIAS,
+            ..entrada_valida()
+        };
+        assert_eq!(campo_do_erro(e), Campo::Geral);
+    }
+
+    #[test]
+    fn percentual_do_cdi_nao_pode_zerar_ou_negativar_o_fator_diario() {
+        let e = Entrada {
+            tipo: Tipo::PercentualCdi,
+            taxa: 10_000.0,
+            cdi: -99.0,
+            ..entrada_valida()
+        };
+        assert_eq!(campo_do_erro(e), Campo::Taxa);
     }
 
     // ---------- Conversão de prazo ----------

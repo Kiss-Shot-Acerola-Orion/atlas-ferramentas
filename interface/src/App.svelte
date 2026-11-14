@@ -59,10 +59,21 @@
     try {
       return { resultado: simular(valor, prazo, unidade, tipo, taxa, cdi, ipca, isento) };
     } catch (e) {
-      if (e instanceof ErroCampo) return { erro: { campo: e.campo, mensagem: e.mensagem } };
+      if (e instanceof ErroCampo) {
+        try {
+          return { erro: { campo: e.campo, mensagem: e.mensagem } };
+        } finally {
+          e.free();
+        }
+      }
       console.error(e);
       return { erro: { campo: "geral", mensagem: "Algo deu errado no cálculo. Confira os campos." } };
     }
+  });
+  // Libera o resultado anterior no WASM após a tela deixar de usá-lo.
+  $effect(() => {
+    const resultado = calculo?.resultado;
+    return () => resultado?.free();
   });
   const dias = $derived(pronto ? prazo_em_dias(prazo, unidade) : undefined);
   const erroDe = (campo: string) => (calculo?.erro?.campo === campo ? calculo.erro.mensagem : "");
@@ -129,7 +140,7 @@
           autocomplete="off"
           bind:value={valor}
           aria-invalid={!!erroDe("valor")}
-          aria-describedby="valor-erro"
+          aria-describedby={erroDe("valor") ? "valor-erro" : undefined}
         />
         {@render mensagemErro("valor")}
       </div>
@@ -144,7 +155,7 @@
             autocomplete="off"
             bind:value={prazo}
             aria-invalid={!!erroDe("prazo")}
-            aria-describedby="prazo-dica prazo-erro"
+            aria-describedby={erroDe("prazo") ? "prazo-dica prazo-erro" : "prazo-dica"}
           />
           <select class="campo" bind:value={unidade} aria-label="Unidade do prazo">
             <option value="dias">dias</option>
@@ -177,7 +188,7 @@
           autocomplete="off"
           bind:value={taxa}
           aria-invalid={!!erroDe("taxa")}
-          aria-describedby="taxa-erro"
+          aria-describedby={erroDe("taxa") ? "taxa-erro" : undefined}
         />
         {@render mensagemErro("taxa")}
       </div>
@@ -192,7 +203,7 @@
             autocomplete="off"
             bind:value={cdi}
             aria-invalid={!!erroDe("cdi")}
-            aria-describedby="cdi-dica cdi-erro"
+            aria-describedby={erroDe("cdi") ? "cdi-dica cdi-erro" : "cdi-dica"}
           />
           <p id="cdi-dica" class="dica">Suposição sua: quanto o CDI vai render, em média, no período.</p>
           {@render mensagemErro("cdi")}
@@ -208,7 +219,7 @@
           autocomplete="off"
           bind:value={ipca}
           aria-invalid={!!erroDe("ipca")}
-          aria-describedby="ipca-dica ipca-erro"
+          aria-describedby={erroDe("ipca") ? "ipca-dica ipca-erro" : "ipca-dica"}
         />
         <p id="ipca-dica" class="dica">Suposição sua. Serve para calcular o ganho real.</p>
         {@render mensagemErro("ipca")}

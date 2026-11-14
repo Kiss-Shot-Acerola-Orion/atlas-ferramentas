@@ -52,6 +52,7 @@ Decisões que podem ser revistas e as fontes oficiais das tabelas: `docs/decisoe
 | `cd interface && npm install` | Baixa as dependências da interface (uma vez). |
 | `cd interface && npm run dev` | Compila o WASM e abre a interface no navegador (http://localhost:5173). |
 | `cd interface && npm run build` | Compila o WASM e gera a interface final em `interface/dist`. |
+| `cd interface && npm run test:wasm` | Após o build, testa o WASM real no Node, incluindo valores de referência e entradas inválidas. |
 | `cd app && npm install` | Baixa o Tauri CLI (uma vez). |
 | `cd app && npm run tauri dev` | Abre o app de desktop em modo de desenvolvimento. |
 
@@ -60,3 +61,11 @@ Decisões que podem ser revistas e as fontes oficiais das tabelas: `docs/decisoe
 Marinho e ouro, tema claro por padrão e escuro opcional. Os tokens vêm do site (`referencias/global.css` -> `interface/src/tokens.css`).
 
 Veja `CLAUDE.md` para as regras de trabalho do projeto.
+
+## Revisão da Fase 1 — 14/11/2026
+
+- Resultados não finitos, inclusive inflação que estoura no período, geram erro em vez de aparecerem na tela.
+- Percentual do CDI com fator diário zero ou negativo é recusado.
+- O aviso de títulos isentos com IPCA permanece até 36 meses e explica que LCA e LCI com atualização mensal têm regras diferentes.
+- A interface libera resultados e erros WASM depois do uso; as mensagens de acessibilidade só são referenciadas quando existem.
+- O CI também executa testes sobre o WASM compilado. As simplificações de calendário e as taxas digitadas da Fase 1 continuam valendo.

@@ -4,7 +4,7 @@ Escolhas feitas na calculadora de renda fixa que o Lima pode querer mudar depois
 
 | Ponto | Como ficou | Alternativa |
 |---|---|---|
-| Prazo mínimo de LCI/LCA com IPCA | A caixa "isento" não diz se é LCI ou LCA. Sem IPCA, avisa abaixo de 6 meses (183 dias). Com IPCA + taxa, avisa abaixo de 12 meses e o texto cita os dois prazos (LCA 12 meses, LCI 36 meses). Uma LCI com IPCA entre 12 e 36 meses fica sem aviso. | Perguntar "LCI ou LCA" quando a caixa estiver marcada. |
+| Prazo mínimo de LCI/LCA com IPCA | A caixa "isento" não diz se é LCI ou LCA. Sem IPCA, avisa abaixo de 6 meses (183 dias). Com IPCA + taxa, avisa abaixo de 36 meses e explica os prazos distintos (LCA 12 meses, LCI com atualização mensal 36 meses), pedindo para conferir o título. O aviso não impede a simulação. | Perguntar "LCI ou LCA" e a periodicidade de atualização quando a caixa estiver marcada. |
 | Leitura dos números | A vírgula é sempre decimal. Sem vírgula, ponto seguido de grupos de 3 dígitos é milhar ("10.000" = dez mil); nos outros casos o ponto é decimal ("12.5" = 12,5). | Aceitar só vírgula como decimal. |
 | Percentual do CDI | Precisa ser maior que 0. | Valer só a regra geral (maior que −100%). |
 | Prazo máximo | 100 anos (36.500 dias), para os números não estourarem. | Outro limite. |
