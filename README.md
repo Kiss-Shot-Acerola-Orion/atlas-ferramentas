@@ -18,7 +18,21 @@ motor (Rust puro)  ->  motor-wasm (WebAssembly)  ->  interface (Svelte)  ->  app
 | `app/` | Tauri 2: empacota a interface como programa de desktop. |
 | `referencias/` | Cópias do site (tokens de cor, DESIGN.md, fontes, favicon). Só consulta. |
 
-> **Provisório:** `exemplo_soma` e o cartão "Somar dois números" são o exemplo da Fase 0 e serão substituídos.
+## Calculadora de renda fixa (Fase 1)
+
+A pessoa informa um título (prefixado, % do CDI, CDI + taxa ou IPCA + taxa), o valor, o prazo e as suposições de CDI e IPCA. A tela mostra o valor bruto, o IOF (antes de 30 dias), o IR com a alíquota, o **valor líquido**, a rentabilidade líquida, a inflação no período, o ganho real e o valor em dinheiro de hoje. O resultado muda enquanto a pessoa digita.
+
+| Arquivo do motor | O que tem |
+|---|---|
+| `motor/src/renda_fixa.rs` | As contas (`simular`), a validação e a conversão de prazo em dias. |
+| `motor/src/tabelas.rs` | IR, IOF e prazo mínimo de LCI/LCA, cada tabela com fonte oficial e data de vigência. |
+| `motor/src/formulario.rs` | Leitura dos campos digitados (números no padrão brasileiro, campos vazios). |
+
+**Convenção simplificada desta fase:** dias corridos, ano de 365 dias e 252 dias úteis por ano distribuídos igualmente. Dias úteis reais, dados automáticos de CDI/IPCA e taxa de custódia ficam para fases futuras.
+
+**Testes:** `cargo test` roda os 11 casos de referência (A a K) com tolerância de R$ 0,01, as bordas das tabelas, cada erro de validação, a leitura de números e a conversão de prazo.
+
+Decisões que podem ser revistas e as fontes oficiais das tabelas: `docs/decisoes-fase1.md`.
 
 ## Pré-requisitos (Windows)
 
@@ -32,7 +46,7 @@ motor (Rust puro)  ->  motor-wasm (WebAssembly)  ->  interface (Svelte)  ->  app
 
 | Comando | O que faz |
 |---|---|
-| `cargo test` | Roda os testes do motor. |
+| `cargo test` | Roda os testes do motor e da ponte WASM. |
 | `cargo fmt` | Formata o código Rust. |
 | `cargo clippy` | Aponta jeitos melhores de escrever o Rust. |
 | `cd interface && npm install` | Baixa as dependências da interface (uma vez). |

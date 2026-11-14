@@ -3,11 +3,11 @@
 Calculadoras financeiras educativas (começando por renda fixa). Motor em Rust -> WASM -> interface Svelte -> app Tauri (Windows, depois Mac) e, mais tarde, aba do site eduatlas.com.br (Astro, outro repositório).
 
 ## Quem é o Lima
-Iniciante em programação, aprendendo Rust. Escreve o motor de cálculo. Eu cuido do resto (estrutura, interface, app, automações).
+Dono do projeto. Não programa e não lê código: testa o app, toma as decisões e confere os números. Eu escrevo tudo (motor, estrutura, interface, app, automações), e os testes automáticos são a garantia dele de que as contas estão certas.
 
 ## Regras
 
-1. **`motor/src` é do Lima.** Não escrever nem editar código ali, a não ser que ele peça explicitamente naquela mensagem. Posso: ler, revisar, explicar erros do compilador em português, sugerir caminhos (explicando o porquê) e propor casos de teste com valores. Prefira dar pistas à resposta pronta, a não ser que ele peça.
+1. **O Claude escreve o motor.** O Lima não programa: ele testa o app, decide e confere os números. **Todo cálculo do motor tem teste automático.**
 2. **Explicar em português todo comando de terminal** que eu rodar ou pedir para rodar: o que faz e por que agora. Curto.
 3. **Nomes no código em português, sem acento** (ex.: `calcular_ir`). Comentários e documentação em português.
 4. **Nada de dependências novas sem perguntar.** O `motor` não tem nenhuma dependência externa.
@@ -23,5 +23,5 @@ Iniciante em programação, aprendendo Rust. Escreve o motor de cálculo. Eu cui
 - `app/` — Tauri 2; só empacota a interface. Fica fora do workspace do Cargo.
 - `referencias/` — cópias do site (tokens, DESIGN.md, fontes, favicon). **Só consulta: não editar.** `interface/src/tokens.css` é cópia de `referencias/global.css`; ressincronizar em vez de editar.
 
-## Provisório
-`exemplo_soma` (motor, motor-wasm) e o cartão "Somar dois números" em `interface/src/App.svelte` são o exemplo da Fase 0. O Lima vai substituí-los.
+## Decisões em aberto
+`docs/decisoes-fase1.md` lista escolhas da calculadora de renda fixa que o Lima pode rever (aviso de LCI/LCA, leitura de números, limites) e as fontes oficiais das tabelas.

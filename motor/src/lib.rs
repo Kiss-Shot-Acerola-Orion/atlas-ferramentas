@@ -1,19 +1,13 @@
 //! Motor de cálculo do Atlas Ferramentas.
 //!
-//! Esta pasta (`motor/src`) é do Lima. Quem escreve aqui é ele.
+//! Quem escreve aqui é o Claude; o Lima confere os números.
+//! Todo cálculo deste motor tem teste automático.
 
-/// PROVISÓRIO: exemplo da Fase 0 só para provar o caminho motor -> WASM -> tela.
-/// Apague e substitua pelas funções reais a partir da Fase 1.
-pub fn exemplo_soma(a: f64, b: f64) -> f64 {
-    a + b
-}
+mod formulario;
+mod renda_fixa;
+pub mod tabelas;
 
-#[cfg(test)]
-mod testes {
-    use super::*;
-
-    #[test]
-    fn soma_dois_numeros() {
-        assert_eq!(exemplo_soma(2.0, 3.0), 5.0);
-    }
-}
+pub use formulario::{Formulario, ler_formulario, ler_numero, ler_prazo};
+pub use renda_fixa::{
+    Campo, Entrada, Erro, PRAZO_MAXIMO_DIAS, Resultado, Tipo, Unidade, prazo_em_dias, simular,
+};
