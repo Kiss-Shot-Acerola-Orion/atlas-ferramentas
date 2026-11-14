@@ -50,6 +50,8 @@ N = R$ 10.616,78, O = R$ 10.744,88 e P = R$ 10.560,00 continuam passando com tol
 
 Conferidos no navegador: produtos disponíveis, casos A/L/N, alternância Prefixado 12 → CDI 100 → CDI 110 → Prefixado 12 → CDI 110, desativação de aportes em dias, aniversário de 29/jan, ajuda com Enter/Escape e detalhes recolhidos. Em 1280 e 420 px nos dois temas: sem rolagem horizontal, sem erros de console, sem referências ARIA inexistentes e sem falhas na verificação de contraste de texto. A prévia foi apresentada e aprovada antes da tela funcional.
 
+A revisão dos registros do Vite identificou avisos de `ResizeObserver` ao alternar larguras, que não tinham aparecido na consulta ao console. A medição do gráfico foi alterada para montagem e evento de redimensionamento da janela, sem observar o próprio SVG. Seis alternâncias entre 1280 e 420 px passaram sem novos avisos nos registros do servidor.
+
 ## Quatro simulações para conferir no app
 
 Nos quatro casos: prazo de 12 meses, sem modo de datas; IPCA 4,5% a.a. para comparar ganho real. Deixe aporte vazio onde não for mencionado.

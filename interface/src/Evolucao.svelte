@@ -1,8 +1,18 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import type { Ponto } from "./calculo";
   import { reais, compacto } from "./formatar";
   let { pontos }: { pontos: Ponto[] } = $props();
   let largura = $state(600);
+  let elemento: HTMLDivElement;
+  // O gráfico só muda de largura com a janela. Evita realimentar um ResizeObserver
+  // ao alterar o viewBox e, por consequência, a altura do próprio SVG.
+  onMount(() => {
+    const medir = () => largura = elemento.clientWidth;
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  });
   const w = $derived(Math.max(240, largura || 600));
   const ultimo = $derived(pontos[pontos.length - 1]);
   const teto = $derived(Math.max(...pontos.map(p => Math.max(p.aplicado, p.bruto)), 1) * 1.08);
@@ -10,7 +20,7 @@
   const y = (valor: number) => 174 - valor / teto * 152;
   const linha = (campo: "bruto" | "aplicado") => pontos.map(p => `${x(p.dia)},${y(p[campo])}`).join(" ");
 </script>
-<div class="evolucao" bind:clientWidth={largura}>
+<div class="evolucao" bind:this={elemento}>
   <svg viewBox={`0 0 ${w} 210`} role="img" aria-label={`Evolução: ${reais(ultimo.aplicado)} aplicados e ${reais(ultimo.bruto)} brutos no dia ${ultimo.dia}. Os valores mês a mês estão na tabela abaixo.`}>
     {#each [0, 0.5, 1] as fracao}
       <line x1="64" x2={w - 16} y1={y(teto * fracao)} y2={y(teto * fracao)} stroke="var(--line)" />
