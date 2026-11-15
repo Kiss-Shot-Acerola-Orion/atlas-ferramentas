@@ -18,11 +18,11 @@ motor (Rust puro)  ->  motor-wasm (WebAssembly)  ->  interface (Svelte)  ->  app
 | `app/` | Tauri 2: empacota a interface como programa de desktop. |
 | `referencias/` | Cópias do site (tokens de cor, DESIGN.md, fontes, favicon). Só consulta. |
 
-## Calculadora de renda fixa (Fases 1 e 1b)
+## Calculadora de renda fixa (Fases 1, 1b e 1c)
 
 A pessoa escolhe CDB/LC/RDB, LCI, LCA, Tesouro Selic, Tesouro Prefixado, Tesouro IPCA+, debênture incentivada ou poupança. O produto determina indexadores, impostos e custódia. Aceita valor inicial, aportes mensais opcionais e prazo em dias, meses, anos ou datas. Os indicadores datados ficam preenchidos e podem ser editados. O resultado muda enquanto a pessoa digita.
 
-O líquido e os gráficos ficam visíveis; detalhes, comparações numéricas e tabela mensal começam recolhidos. Inclui equivalência de taxas, ganho real, comparação automática com três referências e taxa líquida equivalente mensal/anual. Cada indexador preserva sua própria taxa ao alternar.
+O formulário tem quatro passos, unidades nos campos e selos de produto. O líquido traz contexto de ganho e inflação. Gráficos em painéis separados com a mesma escala permitem consultar ganho líquido ou saldo por mouse, toque e teclado; referências idênticas aparecem uma vez. Comparações mostram diferenças em relação à simulação. Detalhes e tabelas começam recolhidos; tabelas longas são agrupadas por ano. A equivalência segue o indexador simulado. Cada indexador preserva sua própria taxa ao alternar. No celular, um atalho leva ao resultado. Decisões de apresentação e verificações estão em [docs/fase1c.md](docs/fase1c.md).
 
 | Arquivo do motor | O que tem |
 |---|---|

@@ -1,20 +1,26 @@
-# Atlas Ferramentas — interface da Fase 1b
+# Atlas Ferramentas — interface da Fase 1c
 
-A identidade continua sendo a do site, copiada em `referencias/DESIGN.md`: marinho e ouro, Newsreader e Public Sans locais, tema claro padrão e cantos de 2 px. Não editar as cópias em `referencias/` ou os tokens copiados em `interface/src/tokens.css` para mudar o app.
+A identidade permanece a do site: marinho e ouro, Newsreader e Public Sans locais, tema claro padrão e cantos de 2 px. As referências em referencias/ e a cópia interface/src/tokens.css continuam somente para consulta.
 
-## Organização aprovada em 14/11/2026
+## Organização aprovada
 
-- Prévia: `interface/previa-fase1b.html`. É um estudo estático com comparações ilustrativas, não o aplicativo.
-- Página usa toda a largura, com margens laterais responsivas. Formulário de 300 px à esquerda e resultado no espaço restante. Abaixo de 860 px, uma coluna; a partir de 1250 px, comparações e inflação ficam lado a lado. Campos pareados reservam a mesma altura de rótulo, inclusive com quebra de linha e ajuda.
-- Valor líquido e barra de destino em superfície invertida (marinho no claro, gelo no escuro).
-- Evolução compara os saldos líquidos da simulação, Poupança, Tesouro Selic e CDB 100% do CDI, sempre com o mesmo cronograma de depósitos. Ouro destaca a simulação; traçados diferentes e legenda com valores distinguem as referências. Um controle de prazo permite consultar os pontos por teclado ou toque. O eixo vertical ajusta o intervalo para tornar as diferenças visíveis, com aviso explícito. Os pontos estimam cada horizonte sem representar preço de venda antecipada.
-- Comparação em barras horizontais: apenas a simulação escolhida recebe destaque; nenhuma é rotulada como melhor.
-- Rendimento e inflação são barras com centro em zero, incluindo perdas e deflação. O ganho real é calculado pelo motor, não pela diferença das barras.
-- Valores detalhados, tabela de comparação e tabela mensal começam recolhidos. Explicações ficam em botões “?” que abrem por mouse, Enter/Espaço ou toque, fecham ao perder foco ou com Escape.
-- Aviso de prazo mínimo fica visível. Avisos gerais em uma linha, com “Saiba mais”.
+- Página ocupa a largura disponível, com margens responsivas. Formulário de 300 px e resultado no restante; abaixo de 860 px, uma coluna.
+- Formulário em quatro passos: Produto, Quanto, Por quanto tempo e Quanto rende. Fica fixo durante a rolagem no computador, com rolagem interna quando necessário.
+- Produto usa três selos explicativos. Prazo e indexador usam rádios segmentados; dinheiro e percentuais têm unidades dentro do campo.
+- No celular, o atalho fixo mostra o líquido e leva ao resultado com foco de teclado. Desaparece assim que o resultado deixa de estar abaixo da tela.
+- Resumo em superfície invertida: líquido, três chips de contexto e uma barra que reparte apenas o rendimento bruto em ganho líquido, IR, IOF e custódia. Perdas não são apresentadas como uma composição positiva.
+- Gráficos em painéis separados, na mesma escala, com nomes, valores e marcadores próprios. Dois painéis por linha no computador e um no celular. Essa composição substitui as curvas sobrepostas e foi aprovada na segunda prévia da Fase 1c.
+- Ganho líquido é a visualização inicial. Saldo total mostra os depósitos como área em degraus. O eixo ajustado tem aviso explícito; os pontos estimam cada horizonte, sem preço de venda antecipada.
+- Mouse, toque/arraste e setas consultam o mesmo período nos painéis. Home/End levam ao início/vencimento. O controle de progresso e a legenda numérica repetida foram removidos.
+- Comparações mostram diferenças em torno do zero da simulação: verde neutro para mais, cinza para menos. Nenhum produto é classificado como melhor. Referências com condições idênticas aparecem apenas uma vez.
+- Inflação e diferença nominal compartilham uma barra; o ganho real exato permanece separado. Inflação acima do rendimento usa vermelho na extensão. Taxas negativas/deflação usam representação divergente para evitar composição enganosa.
+- Detalhes e tabelas começam recolhidos. Mais de 24 linhas são agrupadas por ano. Só termos técnicos dos detalhes mantêm “?”.
+- Números tabulares; nos detalhes, parte inteira, centavos e unidade têm colunas próprias para alinhar a vírgula.
 
-## Tokens próprios de dados
+## Cores e acessibilidade
 
-`interface/src/estilos.css` define aliases, sem cores fixas novas: `--graf-aplicado` → `--ink`, `--graf-ganho` → `--accent`, `--graf-ir` → `--erro`, `--graf-iof` → `--muted` e `--graf-custodia` → `--line-2`. São cores categóricas identificadas por legendas, não notas de risco. Os aliases são reaplicados dentro de `.surface` para respeitar os dois temas.
+As séries usam tokens existentes, sem criar cores fixas: simulação --accent-text, Poupança --muted, Tesouro Selic --ok, CDB de referência --erro. Esses tons são categorias, não notas de risco. Nomes, painéis e marcadores círculo/quadrado/triângulo/losango mantêm a distinção sem depender da cor.
 
-Sem bibliotecas de gráficos, sombras adicionais, degradês ou animações obrigatórias. O CSS global desativa transições em movimento reduzido.
+SVG puro, sem biblioteca de gráficos. A animação opcional do líquido dura 240 ms e respeita prefers-reduced-motion; o leitor de tela recebe o valor final. Ajuda funciona por mouse, Enter/Espaço e toque, acompanha a rolagem de foco e fecha com Escape ou perda de foco.
+
+Os aliases de dados da Fase 1b continuam no CSS próprio. Não houve alteração de tokens, fontes, referências do site, sombras ou dependências. Verificações e escolhas matemáticas de apresentação: [docs/fase1c.md](docs/fase1c.md).

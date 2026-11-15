@@ -10,6 +10,30 @@ function carteira(campos = {}) {
   return simular_produto(c.produto,c.indice,c.valor,c.aporte,c.prazo,c.unidade,c.inicio,c.fim,c.taxa,c.cdi,c.ipca,c.selic,c.tr,c.mensal);
 }
 
+test("Fase 1c transporta indexadores equivalentes e identifica apenas referências idênticas", () => {
+  for(const [campos,indexador,igual] of [
+    [{}, "prefixado", undefined],
+    [{indice:"cdi",taxa:"100"}, "cdi", "cdb"],
+    [{indice:"cdi",taxa:"110"}, "cdi", undefined],
+    [{indice:"cdi_mais",taxa:"2"}, "cdi_mais", undefined],
+    [{indice:"ipca_mais",taxa:"6"}, "ipca_mais", undefined],
+    [{produto:"tesouro_selic",indice:"selic_mais",taxa:"0"}, "cdi", "tesouro_selic"],
+    [{produto:"tesouro_selic",indice:"selic_mais",taxa:"1"}, "cdi", undefined],
+    [{produto:"poupanca",indice:"poupanca"}, "cdi", "poupanca"],
+  ]) {
+    const r=carteira(campos);
+    try {
+      assert.equal(r.equivalente_indexador,indexador);
+      assert.equal(r.referencia_igual,igual);
+      assert.ok(Number.isFinite(r.equivalente));
+      if(indexador==="prefixado")assert.ok(Math.abs(r.equivalente-9.9)<1e-8);
+      const ids=[];
+      for(let i=0;i<r.comparacoes_len();i++){const c=r.comparacao(i);try{ids.push(c.id);}finally{c.free();}}
+      assert.deepEqual(ids,["poupanca","tesouro_selic","cdb"]);
+    } finally {r.free();}
+  }
+});
+
 test("Fase 1b preserva A a K, sem aportes", () => {
   for (const [indice,taxa,valor,dias,liquido,produto] of [
     ["prefixado","12","10000","365",10990,"cdb"],

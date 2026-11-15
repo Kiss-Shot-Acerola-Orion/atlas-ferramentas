@@ -69,6 +69,14 @@ p {
   display: grid;
   gap: 4px;
 }
+.entrada-com-unidade{display:flex;align-items:center;min-width:0;border:1px solid var(--line-2);border-radius:var(--r);background:var(--bg)}
+.entrada-com-unidade:focus-within{border-color:var(--accent-text);outline:2px solid var(--accent-text);outline-offset:2px}
+.entrada-com-unidade>.campo{border:0;background:transparent;min-width:0;padding:11px 10px}
+.entrada-com-unidade>span{padding:0 10px;font-size:12px;color:var(--muted);white-space:nowrap}
+.entrada-com-unidade>span+.campo{padding-left:0}
+.entrada-com-unidade>.campo:has(+span){padding-right:0}
+.entrada-com-unidade.desativada{opacity:.6}
+.entrada-com-unidade.invalida{border-color:var(--erro)}
 
 .campo-grupo label {
   font-size: 15px;
@@ -106,6 +114,8 @@ a{color:inherit;text-underline-offset:3px}
 .campo:focus {
   border-color: var(--accent-text);
 }
+.campo:focus-visible{outline:2px solid var(--accent-text);outline-offset:3px}
+.entrada-com-unidade>.campo:focus-visible{outline:none}
 
 .rotulo {
   font: 600 12px/1 var(--sans);

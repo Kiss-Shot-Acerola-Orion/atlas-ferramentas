@@ -26,7 +26,9 @@ pub struct ResultadoCarteira {
     pub aviso: Option<String>,
     pub equivalente: Option<f64>,
     pub equivalente_cdi: bool,
+    pub equivalente_indexador: String,
     pub equivalente_isento: bool,
+    pub referencia_igual: Option<String>,
     pontos: Vec<carteira::Ponto>,
     comparacoes: Vec<carteira::Comparacao>,
 }
@@ -43,6 +45,7 @@ pub struct PontoCarteira {
 }
 #[wasm_bindgen(getter_with_clone)]
 pub struct ComparacaoCarteira {
+    pub id: String,
     pub nome: String,
     pub liquido: f64,
     pub diferenca: f64,
@@ -70,6 +73,12 @@ impl ResultadoCarteira {
     }
     pub fn comparacao(&self, indice: usize) -> Option<ComparacaoCarteira> {
         self.comparacoes.get(indice).map(|c| ComparacaoCarteira {
+            id: match c.produto {
+                Produto::Poupanca => "poupanca",
+                Produto::TesouroSelic => "tesouro_selic",
+                _ => "cdb",
+            }
+            .into(),
             nome: match c.produto {
                 Produto::Poupanca => "Poupança",
                 Produto::TesouroSelic => "Tesouro Selic",
@@ -184,7 +193,22 @@ pub fn simular_produto(
         aviso: r.aviso,
         equivalente: r.equivalente,
         equivalente_cdi: r.equivalente_cdi,
+        equivalente_indexador: match r.equivalente_indexador {
+            Indexador::Prefixado => "prefixado",
+            Indexador::CdiMais => "cdi_mais",
+            Indexador::IpcaMais => "ipca_mais",
+            _ => "cdi",
+        }
+        .into(),
         equivalente_isento: r.equivalente_isento,
+        referencia_igual: match pedido.produto {
+            Produto::Poupanca => Some("poupanca".into()),
+            Produto::TesouroSelic if pedido.taxa == 0.0 => Some("tesouro_selic".into()),
+            Produto::Cdb if pedido.indexador == Indexador::Cdi && pedido.taxa == 100.0 => {
+                Some("cdb".into())
+            }
+            _ => None,
+        },
         pontos: r.pontos,
         comparacoes: r.comparacoes,
     })

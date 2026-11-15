@@ -133,6 +133,7 @@ pub struct Resultado {
     pub aviso: Option<String>,
     pub equivalente: Option<f64>,
     pub equivalente_cdi: bool,
+    pub equivalente_indexador: Indexador,
     pub equivalente_isento: bool,
 }
 
@@ -624,18 +625,31 @@ pub fn simular(p: &Pedido) -> Result<Resultado, Erro> {
         }
     }
     let equivalente_isento = !p.produto.isento();
-    let equivalente_cdi = equivalente_isento || p.indexador != Indexador::Prefixado;
+    let equivalente_indexador = match p.indexador {
+        Indexador::SelicMais | Indexador::Poupanca => Indexador::Cdi,
+        indice => indice,
+    };
+    let equivalente_cdi = equivalente_indexador == Indexador::Cdi;
     let equivalente = log_equivalente(&agenda, r.liquido, equivalente_isento).and_then(|log| {
-        let numero = if equivalente_cdi {
-            let cdi_dia = ((p.indicadores.cdi / 100.0).ln_1p() / 252.0).exp_m1();
-            if cdi_dia == 0.0 {
-                return None;
+        let numero = match equivalente_indexador {
+            Indexador::Prefixado => log.exp_m1() * 100.0,
+            Indexador::CdiMais => (log - (p.indicadores.cdi / 100.0).ln_1p()).exp_m1() * 100.0,
+            Indexador::IpcaMais => (log - (p.indicadores.ipca / 100.0).ln_1p()).exp_m1() * 100.0,
+            _ => {
+                let cdi_dia = ((p.indicadores.cdi / 100.0).ln_1p() / 252.0).exp_m1();
+                if cdi_dia == 0.0 {
+                    return None;
+                }
+                (log / 252.0).exp_m1() / cdi_dia * 100.0
             }
-            (log / 252.0).exp_m1() / cdi_dia * 100.0
-        } else {
-            log.exp_m1() * 100.0
         };
-        (numero.is_finite() && (!equivalente_cdi || numero > 0.0)).then_some(numero)
+        (numero.is_finite()
+            && if equivalente_cdi {
+                numero > 0.0
+            } else {
+                numero > -100.0
+            })
+        .then_some(numero)
     });
     Ok(Resultado {
         resumo: r,
@@ -644,6 +658,7 @@ pub fn simular(p: &Pedido) -> Result<Resultado, Erro> {
         aviso: aviso(p, &agenda),
         equivalente,
         equivalente_cdi,
+        equivalente_indexador,
         equivalente_isento,
     })
 }
@@ -813,6 +828,70 @@ mod testes {
         }
     }
     #[test]
+    fn equivalencia_preserva_indexador_e_iguala_liquido_com_aportes() {
+        for (indexador, taxa) in [
+            (Indexador::Prefixado, 12.0),
+            (Indexador::Cdi, 110.0),
+            (Indexador::CdiMais, 2.0),
+            (Indexador::IpcaMais, 6.0),
+        ] {
+            for produto in [Produto::Cdb, Produto::Debenture] {
+                if !produto.permite(indexador) {
+                    continue;
+                }
+                for aporte in [0.0, 500.0] {
+                    let p = Pedido {
+                        produto,
+                        indexador,
+                        taxa,
+                        aporte,
+                        ..pedido()
+                    };
+                    let r = simular(&p).unwrap();
+                    assert_eq!(r.equivalente_indexador, indexador);
+                    // A debênture serve como fluxo isento matemático, inclusive para CDI + taxa.
+                    let destino = if produto.isento() {
+                        Produto::Cdb
+                    } else if indexador == Indexador::CdiMais {
+                        Produto::Debenture
+                    } else {
+                        Produto::Lci
+                    };
+                    let convertido = simular(&Pedido {
+                        produto: destino,
+                        taxa: r.equivalente.unwrap(),
+                        ..p
+                    })
+                    .unwrap();
+                    centavo(convertido.resumo.liquido, r.resumo.liquido);
+                }
+            }
+        }
+        let r = simular(&pedido()).unwrap();
+        assert!((r.equivalente.unwrap() - 9.9).abs() < 1e-9);
+    }
+    #[test]
+    fn equivalencia_selic_usa_cdi_e_considera_custodia() {
+        let p = Pedido {
+            produto: Produto::TesouroSelic,
+            indexador: Indexador::SelicMais,
+            taxa: 0.0,
+            valor: 20000.0,
+            aporte: 500.0,
+            ..pedido()
+        };
+        let r = simular(&p).unwrap();
+        assert_eq!(r.equivalente_indexador, Indexador::Cdi);
+        let isento = simular(&Pedido {
+            produto: Produto::Lci,
+            indexador: Indexador::Cdi,
+            taxa: r.equivalente.unwrap(),
+            ..p
+        })
+        .unwrap();
+        centavo(isento.resumo.liquido, r.resumo.liquido);
+    }
+    #[test]
     fn calendario_poupanca_nao_rende_fracao_de_mes() {
         let inicio = Data::ler("2026-01-29").unwrap();
         let mut p = Pedido {
@@ -974,7 +1053,17 @@ mod testes {
     fn zero_cdi_nao_inventa_equivalencia_e_deflacao_e_perda_sao_finitas() {
         let mut p = pedido();
         p.indicadores.cdi = 0.0;
-        assert!(simular(&p).unwrap().equivalente.is_none());
+        assert!(simular(&p).unwrap().equivalente.is_some());
+        assert!(
+            simular(&Pedido {
+                indexador: Indexador::Cdi,
+                taxa: 100.0,
+                ..p
+            })
+            .unwrap()
+            .equivalente
+            .is_none()
+        );
         p.taxa = -5.0;
         p.indicadores.ipca = -2.0;
         let r = simular(&p).unwrap().resumo;

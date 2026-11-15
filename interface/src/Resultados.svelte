@@ -3,18 +3,29 @@
   import { reais, percentual, taxa } from "./formatar";
   import Ajuda from "./Ajuda.svelte";
   import Evolucao from "./Evolucao.svelte";
-  let { r, nome, usaCdi, tesouro, temAportes }: { r: Dados; nome: string; usaCdi: boolean; tesouro: boolean; temAportes: boolean } = $props();
-  const ganho = $derived(r.liquido - r.aplicado);
-  const segmentos = $derived([
-    { nome: "Aplicado", valor: r.aplicado, cor: "var(--graf-aplicado)" },
-    { nome: "Ganho líquido", valor: Math.max(0, ganho), cor: "var(--graf-ganho)" },
-    { nome: "IR", valor: r.ir, cor: "var(--graf-ir)" },
-    { nome: "IOF", valor: r.iof, cor: "var(--graf-iof)" },
-    { nome: "Custódia", valor: r.custodia, cor: "var(--graf-custodia)" },
-  ].filter(s => s.valor > 0));
-  const comparacoes = $derived([{ nome: "Sua simulação", liquido: r.liquido, diferenca: 0 }, ...r.comparacoes]);
-  const maior = $derived(Math.max(...comparacoes.map(c => c.liquido), 1));
-  const escalaTaxas = $derived(Math.max(Math.abs(r.rentabilidade_periodo), Math.abs(r.inflacao_periodo), 0.001));
+  import Comparacao from "./Comparacao.svelte";
+  import Inflacao from "./Inflacao.svelte";
+  import TabelaMensal from "./TabelaMensal.svelte";
+  import ValorAnimado from "./ValorAnimado.svelte";
+  let { r, nome, usaCdi, tesouro, temAportes, selic, inicio }: { r:Dados; nome:string; usaCdi:boolean; tesouro:boolean; temAportes:boolean; selic:boolean; inicio?:string } = $props();
+  const ganho=$derived(r.liquido-r.aplicado);
+  let segmentoAtivo=$state<number|null>(null);
+  const segmentos=$derived([
+    {nome:"Ganho líquido",valor:Math.max(0,ganho),cor:"var(--accent)",texto:"var(--btn-text)"},
+    {nome:"IR",valor:r.ir,cor:"var(--erro)",texto:"var(--bg)"},
+    {nome:"IOF",valor:r.iof,cor:"var(--muted)",texto:"var(--bg)"},
+    {nome:"Custódia",valor:r.custodia,cor:"var(--line-2)",texto:"var(--ink)"},
+  ].filter(s=>s.valor>0));
+  $effect(()=>{r;segmentoAtivo=null;});
+  const partesNumero=(texto:string)=>texto.match(/^(.+),(\d{2})(.*)$/);
+  const explicacao=(i:number)=>segmentos[i]!.nome+": "+reais(segmentos[i]!.valor)+" · "+percentual(segmentos[i]!.valor/r.rendimento)+" do rendimento bruto";
+  const equivalente=$derived.by(()=>{
+    if(r.equivalente===undefined)return "";
+    const n=r.equivalente;
+    if(r.equivalente_indexador==="prefixado")return "prefixad"+(r.equivalente_isento?"a":"o")+" de "+taxa(n)+" ao ano";
+    if(r.equivalente_indexador==="cdi")return taxa(n)+" do CDI";
+    return (r.equivalente_indexador==="ipca_mais"?"IPCA":"CDI")+(n<0?" − ":" + ")+taxa(Math.abs(n))+" ao ano";
+  });
   const detalhes = $derived([
     ["Total aplicado", reais(r.aplicado), "Soma do valor inicial com todos os aportes, sem rendimento."],
     ["Valor bruto", reais(r.bruto), "Saldo no vencimento antes dos impostos e da custódia."],
@@ -31,38 +42,33 @@
     ["Em dinheiro de hoje", reais(r.poder_de_compra), "Líquido expresso em poder de compra da data inicial, usando a inflação suposta."],
   ]);
 </script>
-
 <section class="resultado" aria-label="Resultado da simulação">
-  <div class="resumo surface">
-    <p class="etiqueta">Você recebe no vencimento</p><output class="valor-final" aria-label="Valor líquido">{reais(r.liquido)}</output>
-    <div class="rotulo-linha"><h2 class="titulo-destino">Para onde vai o seu dinheiro</h2><Ajuda rotulo="destino do dinheiro" texto="A barra reparte o valor bruto entre o aplicado, o ganho líquido e os custos. Passe sobre cada parte para ver o valor. Os números exatos também estão em Ver detalhes." /></div>
-    {#if ganho >= 0}
-      <svg class="destino" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label={segmentos.map(s => `${s.nome}: ${reais(s.valor)}`).join("; ")}>{#each segmentos as s, i}<rect x={segmentos.slice(0,i).reduce((soma,parte)=>soma+parte.valor/r.bruto*100,0)} y="0" width={s.valor/r.bruto*100} height="10" fill={s.cor}><title>{s.nome}: {reais(s.valor)}</title></rect>{/each}</svg>
-      <div class="legenda-destino">{#each segmentos as s}<span><i style:background={s.cor}></i>{s.nome}</span>{/each}</div>
-    {:else}
-      <p class="perda">Perda líquida de {reais(-ganho)} sobre {reais(r.aplicado)} aplicados.</p><svg class="destino" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label={`Restam ${reais(r.liquido)} de ${reais(r.aplicado)} aplicados.`}><rect width="100" height="10" fill="var(--graf-ir)"/><rect width={Math.max(0,r.liquido/r.aplicado*100)} height="10" fill="var(--graf-aplicado)"/></svg>
-    {/if}
-  </div>
+  <section class="resumo surface" aria-label="Resumo">
+    <p class="etiqueta">Você recebe no vencimento</p><output class="valor-final" aria-label={"Valor líquido: "+reais(r.liquido)}><ValorAnimado valor={r.liquido}/></output>
+    <div class="chips"><span class="chip" class:perda={ganho<0}><strong>{reais(Math.abs(ganho))}</strong> de {ganho<0?"perda líquida":"ganho líquido"} sobre <strong>{reais(r.aplicado)}</strong> aplicados</span><span class="chip"><strong>{percentual(r.rentabilidade_periodo)}</strong> no prazo</span><span class="chip" class:perda={r.ganho_real<0}><strong>{percentual(Math.abs(r.ganho_real))}</strong> {r.ganho_real<0?"abaixo":"acima"} da inflação</span></div>
+    <div class="cabecalho-barra"><strong>Como se divide o rendimento</strong><span>sobre {reais(r.aplicado)} aplicados</span></div>
+    {#if r.rendimento>0&&ganho>=0}
+      <svg class="destino" viewBox="0 0 1000 32" preserveAspectRatio="none" role="group" aria-label="Divisão do rendimento bruto">
+        {#each segmentos as s,i}{@const largura=s.valor/r.rendimento*1000}{@const posicao=segmentos.slice(0,i).reduce((soma,p)=>soma+p.valor/r.rendimento*1000,0)}
+          <rect x={posicao} width={largura} height="32" fill={s.cor} tabindex="0" role="button" aria-label={explicacao(i)} onmouseenter={()=>segmentoAtivo=i} onclick={()=>segmentoAtivo=i} onkeydown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();segmentoAtivo=i;}if(e.key==="Escape")segmentoAtivo=null;}}><title>{explicacao(i)}</title></rect>
+        {/each}
+      </svg>
+      <div class="legenda-destino">{#each segmentos as s,i}<button type="button" onclick={()=>segmentoAtivo=i} title={explicacao(i)}><i style:background={s.cor}></i>{s.nome} · {reais(s.valor)}</button>{/each}<span>Rendimento bruto: {reais(r.rendimento)}</span></div>
+      {#if segmentoAtivo!==null&&segmentos[segmentoAtivo]}<p class="detalhe-segmento" role="status">{explicacao(segmentoAtivo)}</p>{/if}
+    {:else}<p class="perda-explicita">{ganho<0?"Perda líquida de "+reais(-ganho)+". ":""}Não há rendimento líquido positivo para repartir.</p><p class="pequeno">Rendimento bruto: {reais(r.rendimento)} · Custódia: {reais(r.custodia)}</p>{/if}
+  </section>
   {#if r.aviso}<p class="alerta" role="note">{r.aviso}</p>{/if}
-  <section class="bloco evolucao-bloco" aria-label="Evolução comparada dos títulos"><h2>Como cada título evolui</h2><Evolucao pontos={r.pontos}/></section>
-  <section class="bloco" aria-label="Comparação automática">
-    <div class="rotulo-linha"><h2>No mesmo prazo e com os mesmos aportes</h2><Ajuda rotulo="comparação automática" texto="Compara valores líquidos com os mesmos depósitos e prazo, usando as hipóteses editáveis. Não compara liquidez nem riscos e não indica qual produto escolher."/></div>
-    <div class="barras-comparacao">{#each comparacoes as c,i}<div class="comparacao"><div class="linha-valor"><span>{i===0 ? `${nome} · sua simulação` : c.nome}</span><strong>{reais(c.liquido)}</strong></div><svg viewBox="0 0 100 12" preserveAspectRatio="none" role="img" aria-label={`${c.nome}: ${reais(c.liquido)}`}><rect width="100" height="12" fill="var(--bg-2)"/><rect width={Math.max(0,c.liquido/maior*100)} height="12" fill={i===0 ? "var(--accent-text)" : "var(--muted)"}/></svg></div>{/each}</div>
-    <details><summary>Valores da comparação</summary><div class="tabela-scroll"><table><caption class="sr-only">Valores líquidos e diferença para sua simulação</caption><thead><tr><th>Produto</th><th>Líquido</th><th>Diferença</th></tr></thead><tbody>{#each comparacoes as c}<tr><th scope="row">{c.nome}</th><td>{reais(c.liquido)}</td><td>{c.diferenca>0 ? "+" : ""}{reais(c.diferenca)}</td></tr>{/each}</tbody></table></div></details>
+  <Evolucao {r} {nome}/>
+  <div class="colunas"><Comparacao {r} {nome}/><Inflacao {r} {temAportes}/></div>
+  <section class="equivalencia" aria-label="Taxa equivalente"><div class="cabecalho"><h2>Taxa equivalente</h2><Ajuda rotulo="taxa equivalente" texto="Iguala o saldo líquido do mesmo prazo e depósitos, considerando os impostos por parcela e a custódia original. É uma equivalência matemática: não garante oferta, liquidez ou prazo mínimo."/></div>
+    {#if r.equivalente!==undefined}<p>{r.equivalente_isento?"Uma LCI/LCA":"Um CDB"} {r.equivalente_indexador==="prefixado"?"":"pagando "}<strong>{equivalente}</strong> teria o mesmo resultado.</p>
+      {#if selic}<p class="nota">O modelo não oferece LCI/LCA atrelada à Selic; a equivalência usa o CDI como referência.</p>{/if}
+    {:else}<p class="nota">Não há taxa equivalente válida com estas hipóteses. Confira o indexador e os valores.</p>{/if}
   </section>
-  <section class="bloco" aria-label="Rendimento e inflação">
-    <div class="rotulo-linha"><h2>Além dos números</h2><Ajuda rotulo="ganho real" texto={temAportes ? "O ganho real compara o líquido com cada depósito corrigido desde sua própria data. As barras mostram a taxa equivalente do fluxo e a inflação no prazo inteiro; não são uma subtração simples." : "O ganho real desconta a inflação pela divisão dos fatores, não pela subtração dos percentuais."}/></div>
-    {#each [{nome:"Rendimento líquido",valor:r.rentabilidade_periodo,cor:"var(--accent-text)"},{nome:r.inflacao_periodo<0 ? "Deflação" : "Inflação no prazo",valor:r.inflacao_periodo,cor:"var(--muted)"}] as b}<div class="linha-valor"><span>{b.nome}</span><strong>{percentual(b.valor)}</strong></div><svg class="barra-taxa" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label={`${b.nome}: ${percentual(b.valor)}`}><rect width="100" height="10" fill="var(--bg-2)"/><rect x={b.valor<0 ? 50-Math.abs(b.valor)/escalaTaxas*50 : 50} width={Math.abs(b.valor)/escalaTaxas*50} height="10" fill={b.cor}/><line x1="50" x2="50" y1="0" y2="10" stroke="var(--line-2)" stroke-width=".3"/></svg>{/each}
-    <p class="ganho-real">Ganho real <strong>{percentual(r.ganho_real)}</strong></p>
-  </section>
-  <section class="bloco equivalencia" aria-label="Taxa equivalente"><div class="rotulo-linha"><h2>Taxa equivalente</h2><Ajuda rotulo="taxa equivalente" texto="Encontra a taxa que iguala o líquido com o mesmo prazo e depósitos. Considera impostos por parcela e a custódia original. É uma equivalência matemática, sem garantir oferta, liquidez ou prazo mínimo de LCI/LCA."/></div>
-    {#if r.equivalente!==undefined}<p>Para render o mesmo, {r.equivalente_isento ? "uma LCI/LCA precisaria pagar" : "um CDB precisaria pagar"} <strong>{taxa(r.equivalente)} {r.equivalente_cdi ? "do CDI" : "ao ano"}</strong>.</p><p class="muted pequeno">O isento costuma precisar de uma taxa menor porque não paga IR.</p>{:else}<p class="muted">Não há taxa equivalente válida com estas hipóteses. Confira o CDI e os valores.</p>{/if}
-  </section>
-  <details class="detalhes"><summary>Ver detalhes</summary><dl>{#each detalhes as [rotulo,valor,ajuda]}<div><dt class="rotulo-linha">{rotulo}<Ajuda texto={ajuda} {rotulo}/></dt><dd>{valor}</dd></div>{/each}</dl></details>
-  <details><summary>Tabela mês a mês</summary><div class="tabela-scroll"><table><caption>A última linha inclui o vencimento, mesmo em mês incompleto.</caption><thead><tr><th>Mês / prazo</th><th>Aplicado</th><th>Bruto</th><th>Rendimento</th></tr></thead><tbody>{#each r.pontos as p,i}<tr><th scope="row">{i===0 ? "Início" : i===r.pontos.length-1 ? `Vencimento (dia ${p.dia})` : `Mês ${i} (dia ${p.dia})`}</th><td>{reais(p.aplicado)}</td><td>{reais(p.bruto)}</td><td>{reais(p.rendimento)}</td></tr>{/each}</tbody></table></div></details>
+  <details class="detalhes"><summary>Ver detalhes</summary><dl>{#each detalhes as [rotulo,valor,ajuda]}{@const partes=partesNumero(valor!)}<div><dt>{rotulo}{#if ["IR efetivo","Custódia estimada","Taxa bruta equivalente","IOF"].includes(rotulo!)}<Ajuda texto={ajuda!} rotulo={rotulo!}/>{/if}</dt><dd>{#if partes}<span class="inteiro">{partes[1]},</span><span>{partes[2]}</span><span class="unidade">{partes[3]!.trim()}</span>{:else}{valor}{/if}</dd></div>{/each}</dl></details>
+  <TabelaMensal pontos={r.pontos} {inicio}/>
 </section>
 <style>
-  @media(min-width:1250px){.resultado{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;align-items:start}.resumo,.alerta,.evolucao-bloco,.equivalencia{grid-column:1/-1}.bloco{min-width:0}}
-  .etiqueta{font:600 11px/1.5 var(--sans);text-transform:uppercase;letter-spacing:.1em;color:var(--accent-text)}
-  .resumo{padding:28px;border:1px solid var(--line-2);border-radius:var(--r);box-shadow:var(--card-shadow)}.valor-final{display:block;font:400 clamp(38px,5vw,54px)/1.1 var(--serif);color:var(--accent-text);margin:12px 0 24px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.titulo-destino{font:500 14px var(--sans);margin:0}.destino{display:block;width:100%;height:22px;margin:16px 0 12px}.legenda-destino{display:flex;gap:8px 15px;flex-wrap:wrap;font-size:12px}.legenda-destino span{display:flex;align-items:center;gap:5px}.legenda-destino i{width:9px;height:9px}.perda{color:var(--erro);font-size:14px}.bloco{padding:26px 0;border-bottom:1px solid var(--line)}h2{font-size:23px;line-height:1.2;margin:0 0 16px}.rotulo-linha h2{margin:0;flex:1}.rotulo-linha{margin-bottom:14px}.barras-comparacao{display:grid;gap:15px;margin:20px 0}.linha-valor{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;font-size:14px;margin-bottom:6px}.linha-valor strong{font-weight:500;font-variant-numeric:tabular-nums}.comparacao svg{display:block;width:100%;height:12px}.barra-taxa{display:block;width:100%;height:10px;margin-bottom:16px}.ganho-real{display:flex;justify-content:space-between;margin-top:22px}.ganho-real strong{font-weight:500;color:var(--accent-text)}.equivalencia strong{font-weight:600}.equivalencia p+p{margin-top:8px}.pequeno{font-size:13px}.alerta{padding:14px 16px;border-left:3px solid var(--accent-text);background:var(--bg-2);font-size:14px;margin-top:16px}dl{margin:10px 0 0}dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}dt{font-size:14px;flex:1 1 180px}dt.rotulo-linha{margin:0}dd{margin:0 0 0 auto;font-variant-numeric:tabular-nums;text-align:right;font-size:14px;overflow-wrap:anywhere;max-width:100%}.tabela-scroll{overflow-x:auto;margin-top:12px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}th:first-child{text-align:left;font-weight:500}thead th{font-weight:600}caption{text-align:left;color:var(--muted);font-size:12px;padding:8px}td{white-space:nowrap}@media(max-width:500px){.resumo{padding:22px}.bloco{padding:22px 0}h2{font-size:21px}.linha-valor span{flex:1 1 140px}}
+  dd{display:grid;grid-template-columns:minmax(0,1fr) 2ch 8ch}.inteiro{text-align:right}.unidade{padding-left:3px;text-align:left;font-size:12px;color:var(--muted)}
+  .resultado{min-width:0}.resumo{padding:26px 28px;border:1px solid var(--line-2);border-radius:2px}.etiqueta{font:600 11px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--accent-text)}.valor-final{display:block;font:400 clamp(38px,5vw,56px)/1.1 var(--serif);color:var(--accent-text);margin:9px 0 14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:25px}.chip{border:1px solid var(--line-2);border-radius:2px;padding:6px 9px;font-size:12px}.chip strong{font-weight:600}.chip.perda{color:var(--erro)}.cabecalho-barra{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}.cabecalho-barra strong{font-weight:500}.cabecalho-barra span{font-size:12px;color:var(--muted)}.destino{display:block;width:100%;height:32px}.destino rect{cursor:pointer}.destino rect:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}.legenda-destino{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--muted);align-items:center}.legenda-destino button{display:inline-flex;gap:6px;align-items:center;font:inherit;border:0;background:transparent;padding:4px 0;color:inherit;cursor:pointer}.legenda-destino i{width:9px;height:9px;flex-shrink:0}.detalhe-segmento{margin-top:12px;font-size:13px}.perda-explicita{font-size:14px;color:var(--erro);margin-top:12px}.pequeno{font-size:12px;margin-top:8px;color:var(--muted)}.colunas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:24px;align-items:stretch}.equivalencia{padding:26px 0;border-bottom:1px solid var(--line)}.cabecalho{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:15px}h2{font-size:24px;line-height:1.2}.equivalencia p{font-size:14px}.equivalencia strong{color:var(--accent-text);font-weight:600}.equivalencia .nota{font-size:12px;color:var(--muted);margin-top:10px}.alerta{padding:14px 16px;border-left:3px solid var(--accent-text);background:var(--bg-2);font-size:14px;margin-top:16px}.detalhes{padding:16px 0}dl{margin:10px 0 0}dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}dt{display:flex;align-items:center;gap:8px;font-size:14px;flex:1 1 180px}dd{margin:0 0 0 auto;font-variant-numeric:tabular-nums;text-align:right;font-size:14px;overflow-wrap:anywhere;max-width:100%}@media(max-width:1250px){.colunas{grid-template-columns:1fr;gap:18px}}@media(max-width:650px){.resumo{padding:22px 20px}.chip{font-size:11px;padding:6px 8px}.chip:first-child{flex-basis:100%}.chips{gap:6px;margin-bottom:20px}.valor-final{font-size:45px}.cabecalho-barra span{width:100%}.colunas{gap:18px}}
 </style>
