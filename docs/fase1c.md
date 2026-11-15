@@ -70,3 +70,9 @@ Rodada restrita à interface, sem alterar motor, ponte WASM, seus testes ou depe
 Títulos usam ouro, cinza, azul e violeta, com marcadores preservados; verde/vermelho indicam mais/menos. No celular, os mini-painéis ficam em 2 × 2, com eixo simplificado e toque/arraste sincronizado. O bloco mede cerca de 765 px e a página CDB cerca de 3.490 px em 420 px. Textos de inflação e comparação foram simplificados; pontos percentuais e fatores ficaram na ajuda.
 
 Passaram 40 combinações Playwright sobre a dist nova: 1366 × 768, 1440 × 800, 1920 × 1080 e 420 × 900, dois temas e cinco cenários. Sem rolagem interna/lateral, avisos de console, cores semânticas nos títulos ou falhas de contraste. Build e checagem TypeScript passaram; o executável foi recompilado, seus recursos JS/CSS conferem com a dist testada e o visual novo foi conferido no Tauri. Capturas em 1440 × 800 e 420 px foram salvas como artefatos locais.
+
+## Comparações escolhidas nos gráficos
+
+A simulação principal permanece no primeiro painel. Três espaços permitem escolher Poupança, Tesouro Selic ou CDB 100% do CDI entre as referências disponíveis, ou configurar outro produto com seu indexador e taxa. Para LCI IPCA+, a periodicidade também pode ser escolhida. O mesmo valor inicial, cronograma de aportes, prazo e indicadores da simulação principal são usados em todas as curvas; as escolhas não são salvas após fechar o app.
+
+Os títulos personalizados chamam novamente o motor existente e exibem seus erros e avisos. A seção de barras abaixo mantém as referências automáticas, independentemente dos gráficos escolhidos. A prévia foi conferida em desktop e a navegação e largura verificadas em 420 px; LCI a 90% do CDI, entrada inválida e saldo total foram testados com WASM real. Cores e marcadores continuam distintos por espaço.

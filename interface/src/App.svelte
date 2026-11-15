@@ -24,7 +24,8 @@
   const usados = $derived<IndicadorId[]>([...(usaCdi ? ["cdi" as const] : []), ...(indice === "selic_mais" || produto === "poupanca" ? ["selic" as const] : []), ...(produto === "poupanca" ? ["tr" as const] : []), "ipca"]);
   const outros = $derived((Object.keys(INDICADORES) as IndicadorId[]).filter(chave => !usados.includes(chave)));
   const aporteAtivo = $derived(unidade !== "dias" ? aporte : "0");
-  const calculo = $derived(pronto ? calcular({ produto, indice, valor, aporte: aporteAtivo, prazo, unidade, inicio, fim, taxa: taxas[indice], ...indicadores, ipcaMensal }) : null);
+  const campos = $derived({ produto, indice, valor, aporte: aporteAtivo, prazo, unidade, inicio, fim, taxa: taxas[indice], ...indicadores, ipcaMensal });
+  const calculo = $derived(pronto ? calcular(campos) : null);
   const erroDe = (campo: string) => calculo?.erro?.campo === campo ? calculo.erro.mensagem : undefined;
   function mudarProduto(e: Event) {
     produto = (e.currentTarget as HTMLSelectElement).value;
@@ -105,7 +106,7 @@
       {#if falhaMotor}<p class="msg-erro" role="alert">Não foi possível carregar o motor de cálculo. Feche e abra o aplicativo.</p>
       {:else if !pronto}<p role="status">Carregando o motor…</p>
       {:else if calculo?.erro}<section class="resumo-vazio surface" aria-live="polite"><h2>Resultado da simulação</h2><p>{calculo.erro.campo==="geral"?calculo.erro.mensagem:"Corrija o campo indicado para ver o resultado."}</p></section>
-      {:else if calculo?.resultado}<Resultados r={calculo.resultado} inicio={unidade==="datas"?inicio:undefined} nome={info.nome} {usaCdi} tesouro={!!info.custodia} selic={indice==="selic_mais"} temAportes={aporteAtivo!==""&&aporteAtivo!=="0"}/>{/if}
+      {:else if calculo?.resultado}<Resultados {campos} r={calculo.resultado} inicio={unidade==="datas"?inicio:undefined} nome={info.nome} {usaCdi} tesouro={!!info.custodia} selic={indice==="selic_mais"} temAportes={aporteAtivo!==""&&aporteAtivo!=="0"}/>{/if}
     </div>
   </div>
   <footer class="avisos"><span>Simulação educativa, sem recomendação de investimento.</span><details><summary>Saiba mais</summary><p>Indicadores são hipóteses constantes, não previsões. Referências consultadas em 14/11/2026: Selic 14/11, CDI e TR 12/11, IPCA referente a outubro. Os valores são editáveis.</p><p>Usamos 365 dias por ano e dias úteis aproximados. Por datas, aportes e aniversários usam o calendário, mas a remuneração dos títulos continua aproximada. Regras atuais, sem reconstrução de regimes históricos.</p><p>Custódia estimada sobre a curva, sem preço de mercado ou taxa da instituição. A isenção considera só esta carteira; outros investimentos podem consumir o limite. Sem resgate antecipado, juros semestrais ou marcação a mercado.</p><p>Poupança: somente aniversários completos. Depósitos nos dias 29–31 têm aniversário no dia 1º do mês seguinte. O modo numérico usa meses aproximados.</p><p>Fontes: <a href="https://www.bcb.gov.br/estatisticas/remuneradepositospoupanca" target="_blank" rel="noreferrer">Banco Central</a>, <a href="https://www.tesourodireto.com.br/b/impostos-e-taxas-no-tesouro-direto" target="_blank" rel="noreferrer">Tesouro Direto</a> e <a href="https://www.fgc.org.br/sobre-garantia-fgc" target="_blank" rel="noreferrer">FGC</a>.</p></details></footer>

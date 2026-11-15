@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Dados } from "./calculo";
+  import type { Dados, Campos } from "./calculo";
   import { reais, percentual, taxa } from "./formatar";
   import Ajuda from "./Ajuda.svelte";
   import Evolucao from "./Evolucao.svelte";
@@ -7,7 +7,7 @@
   import Inflacao from "./Inflacao.svelte";
   import TabelaMensal from "./TabelaMensal.svelte";
   import ValorAnimado from "./ValorAnimado.svelte";
-  let { r, nome, usaCdi, tesouro, temAportes, selic, inicio }: { r:Dados; nome:string; usaCdi:boolean; tesouro:boolean; temAportes:boolean; selic:boolean; inicio?:string } = $props();
+  let { r, nome, usaCdi, tesouro, temAportes, selic, inicio, campos }: { campos:Campos; r:Dados; nome:string; usaCdi:boolean; tesouro:boolean; temAportes:boolean; selic:boolean; inicio?:string } = $props();
   const ganho=$derived(r.liquido-r.aplicado);
   let segmentoAtivo=$state<number|null>(null);
   const segmentos=$derived([
@@ -58,7 +58,7 @@
     {:else}<p class="perda-explicita">{ganho<0?"Perda líquida de "+reais(-ganho)+". ":""}Não há rendimento líquido positivo para repartir.</p><p class="pequeno">Rendimento bruto: {reais(r.rendimento)} · Custódia: {reais(r.custodia)}</p>{/if}
   </section>
   {#if r.aviso}<p class="alerta" role="note">{r.aviso}</p>{/if}
-  <Evolucao {r} {nome}/>
+  <Evolucao {r} {nome} {campos}/>
   <div class="colunas"><Comparacao {r} {nome}/><Inflacao {r} {temAportes}/></div>
   <section class="equivalencia" aria-label="Taxa equivalente"><div class="cabecalho"><h2>Taxa equivalente</h2><Ajuda rotulo="taxa equivalente" texto="Iguala o saldo líquido do mesmo prazo e depósitos, considerando os impostos por parcela e a custódia original. É uma equivalência matemática: não garante oferta, liquidez ou prazo mínimo."/></div>
     {#if r.equivalente!==undefined}<p>{r.equivalente_isento?"Uma LCI/LCA":"Um CDB"} {r.equivalente_indexador==="prefixado"?"":"pagando "}<strong>{equivalente}</strong> teria o mesmo resultado.</p>
