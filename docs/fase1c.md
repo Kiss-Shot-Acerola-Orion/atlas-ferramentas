@@ -53,7 +53,7 @@ Os campos antigos da ponte foram preservados; foram acrescentados o indexador ex
 - Painéis conferidos também em monocromia: nomes, separação e marcadores preservam sua identificação.
 - Conferência adicional passou para animação/cancelamento, alinhamento efetivo dos centavos, taxas zero, perda nominal/deflação e agrupamentos de 36 meses e de anos civis com o ano atual aberto.
 
-O executável Tauri foi recompilado e iniciado. A automação encontrou a janela minimizada e, na recuperação, retornou “window is not a usable app window”; a janela depois deixou de aparecer no inventário, embora o processo continuasse ativo. A inspeção visual nativa ficou pendente da restauração da janela pelo usuário. A matriz visual acima foi realizada no navegador com a mesma interface empacotada.
+A conferência nativa foi concluída em 15/11/2026, após a restauração da janela pelo usuário. O executável compilado, carregado em tauri.localhost, apresentou formulário, resumo e painéis coerentes com a interface do navegador. No cenário CDB prefixado de R$ 10.000 a 12% por 12 meses, confirmou R$ 10.990,00 líquidos e R$ 990,00 de ganho. Foram conferidos os temas claro e escuro, a troca entre ganho líquido e saldo total e a consulta sincronizada dos painéis com Home/End. O app foi deixado aberto no tema claro, em ganho líquido e no vencimento. A pendência de inspeção nativa está encerrada; a matriz de 30 cenários acima corresponde à verificação mais ampla no navegador.
 
 As capturas antes/depois em 1440 e 420 px, nos dois temas, foram salvas como artefatos locais da sessão. O Playwright foi usado como ferramenta temporária de verificação; não foi acrescentado às dependências do aplicativo.
 
