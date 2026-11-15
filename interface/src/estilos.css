@@ -42,6 +42,10 @@ p {
 
 /* ---------- Botões e campos (mesmos do site) ---------- */
 
+/* Categorias de títulos; verde/vermelho ficam reservados a ganho/perda. */
+:root{--serie-simulacao:var(--accent-text);--serie-poupanca:var(--muted);--serie-tesouro:#355ba5;--serie-cdb:#72519a}
+[data-theme="dark"]{--serie-tesouro:#8faff0;--serie-cdb:#c1a2e6}
+
 .botao {
   display: inline-flex;
   align-items: center;

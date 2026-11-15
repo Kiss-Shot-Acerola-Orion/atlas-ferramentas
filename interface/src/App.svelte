@@ -38,6 +38,9 @@
   const ajudaIndicador = (chave: IndicadorId) => ({ cdi: "CDI anualizado, suposto constante. É uma hipótese editável, não uma previsão.", selic: "Meta Selic anual, suposta constante. A taxa além da Selic é combinada pelos fatores de rendimento.", ipca: "IPCA acumulado em 12 meses, usado como hipótese anual de inflação futura.", tr: "Taxa Referencial mensal do período iniciado na data de referência. Suposta igual nos próximos meses." })[chave];
 
   let alvoResultado:HTMLDivElement;
+  let formulario:HTMLFormElement;
+  let cabeFormulario=$state(false);
+  function medirFormulario(){if(formulario)cabeFormulario=window.innerWidth>860&&Math.ceil(formulario.getBoundingClientRect().height)<=window.innerHeight-32;}
   let abaixoDaTela=$state(false);
   const isento=$derived(["lci","lca","debenture","poupanca"].includes(produto));
   const unidades=[{id:"meses",nome:"Meses"},{id:"anos",nome:"Anos"},{id:"dias",nome:"Dias"},{id:"datas",nome:"Datas"}];
@@ -45,9 +48,13 @@
   function atualizarAtalho(){abaixoDaTela=!!alvoResultado&&alvoResultado.getBoundingClientRect().top>=window.innerHeight;}
   onMount(()=>{
     atualizarAtalho();
+    medirFormulario();
+    const observador=new ResizeObserver(medirFormulario);
+    observador.observe(formulario);
+    window.addEventListener('resize',medirFormulario);
     window.addEventListener("scroll",atualizarAtalho,{passive:true});
     window.addEventListener("resize",atualizarAtalho);
-    return ()=>{window.removeEventListener("scroll",atualizarAtalho);window.removeEventListener("resize",atualizarAtalho);};
+    return ()=>{observador.disconnect();window.removeEventListener("resize",medirFormulario);window.removeEventListener("scroll",atualizarAtalho);window.removeEventListener("resize",atualizarAtalho);};
   });
   $effect(()=>{calculo;tick().then(atualizarAtalho);});
   function irAoResultado(){
@@ -60,7 +67,7 @@
 <main class="container">
   <p class="etiqueta">Calculadora de renda fixa</p><h1>Veja seu dinheiro crescer.</h1>
   <div class="layout">
-    <form class="formulario" onsubmit={e=>e.preventDefault()} novalidate>
+    <form bind:this={formulario} class="formulario" class:fixa={cabeFormulario} onsubmit={e=>e.preventDefault()} novalidate>
       <fieldset class="passo"><legend><span class="numero">1</span>Produto</legend>
         <div class="campo-grupo"><label for="produto">O que você quer simular?</label><select id="produto" class="campo" value={produto} onchange={mudarProduto}>{#each Object.entries(PRODUTOS) as [id,p]}<option value={id}>{p.nome}</option>{/each}</select></div>
         <div class="selos" aria-label="Características do produto">
@@ -71,7 +78,7 @@
       </fieldset>
       <fieldset class="passo"><legend><span class="numero">2</span>Quanto</legend>
         <div class="dupla"><CampoNumero id="valor" rotulo="Valor inicial" prefixo="R$" bind:valor erro={erroDe("valor")}/><CampoNumero id="aporte" rotulo="Aporte por mês" prefixo="R$" placeholder="opcional" bind:valor={aporte} erro={erroDe("aporte")} desativado={unidade==="dias"}/></div>
-        <p class="nota">{unidade==="dias"?"Aportes desativados em dias. Use meses ou datas.":"Aportes após cada mês, sem depósito no vencimento."}</p>
+        <p class="nota">{unidade==="dias"?"Aportes desativados em dias. Use meses ou datas.":"Sem aporte no vencimento."}</p>
       </fieldset>
       <fieldset class="passo"><legend><span class="numero">3</span>Por quanto tempo</legend>
         <div class="segmentos" role="radiogroup" aria-label="Como informar o prazo?">{#each unidades as u}<label><input type="radio" name="unidade" value={u.id} bind:group={unidade}/>{u.nome}</label>{/each}</div>
@@ -105,10 +112,13 @@
 </main>
 {#if abaixoDaTela&&calculo?.resultado}<button type="button" class="atalho-mobile" onclick={irAoResultado}>Você recebe {reais(calculo.resultado.liquido)} <span aria-hidden="true">↓</span></button>{/if}
 <style>
+  .formulario :global(.campo-grupo>.rotulo-linha),.formulario :global(.campo-grupo>label){min-height:24px}.formulario :global(.campo-grupo label){font-size:13px}.formulario :global(.entrada-com-unidade>.campo){padding-block:8px}.formulario :global(select.campo),.formulario :global(input[type=date]){padding-block:8px}.formulario :global(.referencia){line-height:1.35}
+  @media(pointer:coarse){.formulario :global(.campo-grupo>.rotulo-linha),.formulario :global(.campo-grupo>label){min-height:38px}.segmentos label{min-height:44px}.formulario :global(.entrada-com-unidade>.campo){padding-block:11px}}
+
   .topo{border-bottom:1px solid var(--line-2)}.topo-linha{display:flex;align-items:center;justify-content:space-between;height:64px}.marca{display:flex;align-items:center;gap:12px;font:400 25px var(--serif)}.tema{width:40px;height:40px;border:1px solid var(--line-2);border-radius:var(--r);background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
-  main{padding-top:32px;padding-bottom:40px}h1{font-size:clamp(34px,5vw,46px);line-height:1.1;margin:8px 0 32px}.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:32px;align-items:start}.formulario{position:sticky;top:20px;max-height:calc(100dvh - 40px);overflow-y:auto;scrollbar-width:thin;min-width:0;padding-right:4px}
-  .passo{min-width:0;border:0;border-bottom:1px solid var(--line);margin:0 0 18px;padding:0 0 18px}.passo:last-child{border-bottom:0}.passo legend{display:flex;align-items:center;gap:9px;width:100%;margin:0 0 12px;padding:0;font:600 12px var(--sans);text-transform:uppercase;letter-spacing:.06em}.numero{display:grid;place-items:center;width:23px;height:23px;border:1px solid var(--line-2);border-radius:2px;color:var(--accent-text);letter-spacing:0}
-  .selos{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.dupla{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.nota{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}.segmentos{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line-2);border-radius:2px;overflow:hidden}.segmentos label{position:relative;text-align:center;padding:10px 2px;cursor:pointer;font-size:12px;font-weight:500;border-right:1px solid var(--line)}.segmentos label:last-child{border:0}.segmentos input{position:absolute;opacity:0;width:1px;height:1px}.segmentos label:has(input:checked){background:var(--bg-2);box-shadow:inset 0 -2px var(--accent-text);color:var(--accent-text)}.segmentos label:focus-within{outline:2px solid var(--accent-text);outline-offset:-3px}.indices{margin-bottom:14px}.indices label{border-bottom:1px solid var(--line)}.indices label:nth-child(2){border-right:0}.indices label:nth-last-child(-n+2){border-bottom:0}.prazo-unido{margin-top:10px}.datas{display:grid;gap:12px;margin-top:14px}.indicadores{display:grid;gap:14px;margin-top:14px}.hipoteses{margin-top:12px;padding:8px 0}.hipoteses :global(.campo-grupo){margin-top:14px}.atualizacao{margin-top:14px}
+  main{padding-top:32px;padding-bottom:40px}h1{font-size:clamp(34px,5vw,46px);line-height:1.1;margin:8px 0 32px}.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:32px;align-items:start}.formulario{position:static;min-width:0;align-self:start}.formulario.fixa{position:sticky;top:16px}
+  .passo{min-width:0;border:0;border-bottom:1px solid var(--line);margin:0 0 8px;padding:0 0 8px}.passo:last-child{border-bottom:0}.passo legend{display:flex;align-items:center;gap:9px;width:100%;margin:0 0 6px;padding:0;font:600 12px var(--sans);text-transform:uppercase;letter-spacing:.06em}.numero{display:grid;place-items:center;width:20px;height:20px;border:1px solid var(--line-2);border-radius:2px;color:var(--accent-text);letter-spacing:0}
+  .selos{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.dupla{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.nota{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5}.segmentos{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line-2);border-radius:2px;overflow:hidden}.segmentos label{position:relative;text-align:center;padding:7px 2px;cursor:pointer;font-size:12px;font-weight:500;border-right:1px solid var(--line)}.segmentos label:last-child{border:0}.segmentos input{position:absolute;opacity:0;width:1px;height:1px}.segmentos label:has(input:checked){background:var(--bg-2);box-shadow:inset 0 -2px var(--accent-text);color:var(--accent-text)}.segmentos label:focus-within{outline:2px solid var(--accent-text);outline-offset:-3px}.indices{margin-bottom:8px}.indices label{border-bottom:1px solid var(--line)}.indices label:nth-child(2){border-right:0}.indices label:nth-last-child(-n+2){border-bottom:0}.prazo-unido{margin-top:6px}.datas{display:grid;gap:8px;margin-top:8px}.indicadores{display:grid;gap:8px;margin-top:8px}.hipoteses{margin-top:6px;padding:5px 0}.hipoteses :global(.campo-grupo){margin-top:14px}.atualizacao{margin-top:14px}
   .coluna-resultado{min-width:0;scroll-margin-top:20px}.resumo-vazio{padding:28px;border:1px solid var(--line-2)}.resumo-vazio h2{font-size:24px;margin-bottom:16px}.avisos{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:baseline;border-top:1px solid var(--line);margin-top:32px;padding-top:18px;font-size:12px;color:var(--muted)}.avisos details{border:0;padding:0;flex:1 1 130px}.avisos p{margin-top:12px;max-width:90ch}.avisos summary{text-decoration:underline}.etiqueta{font:600 11px var(--sans);text-transform:uppercase;letter-spacing:.1em;color:var(--accent-text)}.atalho-mobile{display:none}
   @media(max-width:860px){.layout{grid-template-columns:1fr;gap:24px}.formulario{position:static;max-height:none;overflow:visible;padding:0}.marca{font-size:22px}main{padding-top:28px;padding-bottom:85px}h1{margin-bottom:26px}.atalho-mobile{display:flex;position:fixed;z-index:10;bottom:0;left:0;right:0;align-items:center;justify-content:space-between;gap:10px;width:100%;background:var(--btn-bg);color:var(--btn-text);padding:14px 18px calc(14px + env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line-2);font:600 13px var(--sans);min-height:53px}.atalho-mobile span{font-size:18px}}
 </style>

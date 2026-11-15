@@ -62,3 +62,11 @@ As capturas antes/depois em 1440 e 420 px, nos dois temas, foram salvas como art
 Sem novas dependências, alterações nas referências do site ou nos tokens copiados, acesso à rede no app, mudanças nas regras financeiras ou funcionalidades da Fase 2. Venda antecipada, marcação a mercado e taxas futuras continuam fora do modelo, conforme [fase1b.md](fase1b.md).
 
 A representação divergente em taxas negativas e a abertura do primeiro ano em prazos numéricos são escolhas explícitas de apresentação, não novos cálculos financeiros. A composição aprovada foi implementada; nenhum item funcional desta fase foi adiado.
+
+## Ajustes finais — 15/11/2026
+
+Rodada restrita à interface, sem alterar motor, ponte WASM, seus testes ou dependências. O formulário foi compactado e perdeu a rolagem interna; fica fixo somente quando sua altura real cabe na janela. No CDB, mede cerca de 762 px: cabe em 1440 × 800 e acompanha a página em 1366 × 768. Formulários maiores e hipóteses expandidas também acompanham a página.
+
+Títulos usam ouro, cinza, azul e violeta, com marcadores preservados; verde/vermelho indicam mais/menos. No celular, os mini-painéis ficam em 2 × 2, com eixo simplificado e toque/arraste sincronizado. O bloco mede cerca de 765 px e a página CDB cerca de 3.490 px em 420 px. Textos de inflação e comparação foram simplificados; pontos percentuais e fatores ficaram na ajuda.
+
+Passaram 40 combinações Playwright sobre a dist nova: 1366 × 768, 1440 × 800, 1920 × 1080 e 420 × 900, dois temas e cinco cenários. Sem rolagem interna/lateral, avisos de console, cores semânticas nos títulos ou falhas de contraste. Build e checagem TypeScript passaram; o executável foi recompilado, seus recursos JS/CSS conferem com a dist testada e o visual novo foi conferido no Tauri. Capturas em 1440 × 800 e 420 px foram salvas como artefatos locais.
