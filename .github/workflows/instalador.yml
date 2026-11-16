@@ -1,0 +1,33 @@
+name: Instalador Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: cargo install wasm-pack --locked
+      - run: npm ci
+        working-directory: interface
+      - run: npm ci
+        working-directory: app
+      - run: npm --prefix app run instalador
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Atlas-Ferramentas-Windows
+          path: app/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

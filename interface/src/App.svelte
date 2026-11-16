@@ -4,7 +4,8 @@
   import init from "./wasm/motor_wasm.js";
   import { calcular } from "./calculo";
   import { PRODUTOS, INDICES, type Indice } from "./produtos";
-  import { INDICADORES, type IndicadorId } from "./indicadores";
+  import { DATA_CONSULTA, INDICADORES, type IndicadorId } from "./indicadores";
+  import app from "../../app/package.json";
   import CampoNumero from "./CampoNumero.svelte";
   import Ajuda from "./Ajuda.svelte";
   import Resultados from "./Resultados.svelte";
@@ -109,7 +110,7 @@
       {:else if calculo?.resultado}<Resultados {campos} r={calculo.resultado} inicio={unidade==="datas"?inicio:undefined} nome={info.nome} {usaCdi} tesouro={!!info.custodia} selic={indice==="selic_mais"} temAportes={aporteAtivo!==""&&aporteAtivo!=="0"}/>{/if}
     </div>
   </div>
-  <footer class="avisos"><span>Simulação educativa, sem recomendação de investimento.</span><details><summary>Saiba mais</summary><p>Indicadores são hipóteses constantes, não previsões. Referências consultadas em 14/11/2026: Selic 14/11, CDI e TR 12/11, IPCA referente a outubro. Os valores são editáveis.</p><p>Usamos 365 dias por ano e dias úteis aproximados. Por datas, aportes e aniversários usam o calendário, mas a remuneração dos títulos continua aproximada. Regras atuais, sem reconstrução de regimes históricos.</p><p>Custódia estimada sobre a curva, sem preço de mercado ou taxa da instituição. A isenção considera só esta carteira; outros investimentos podem consumir o limite. Sem resgate antecipado, juros semestrais ou marcação a mercado.</p><p>Poupança: somente aniversários completos. Depósitos nos dias 29–31 têm aniversário no dia 1º do mês seguinte. O modo numérico usa meses aproximados.</p><p>Fontes: <a href="https://www.bcb.gov.br/estatisticas/remuneradepositospoupanca" target="_blank" rel="noreferrer">Banco Central</a>, <a href="https://www.tesourodireto.com.br/b/impostos-e-taxas-no-tesouro-direto" target="_blank" rel="noreferrer">Tesouro Direto</a> e <a href="https://www.fgc.org.br/sobre-garantia-fgc" target="_blank" rel="noreferrer">FGC</a>.</p></details></footer>
+  <footer class="avisos"><span>Simulação educativa, sem recomendação de investimento.</span><span>Atlas Ferramentas {app.version} · Indicadores consultados em {DATA_CONSULTA}</span><details><summary>Saiba mais</summary><p>Indicadores são hipóteses constantes, não previsões. Referências consultadas em {DATA_CONSULTA}: Selic {INDICADORES.selic.data}, CDI {INDICADORES.cdi.data}, TR {INDICADORES.tr.data}, IPCA referente a outubro. Os valores são editáveis.</p><p>Usamos 365 dias por ano e dias úteis aproximados. Por datas, aportes e aniversários usam o calendário, mas a remuneração dos títulos continua aproximada. Regras atuais, sem reconstrução de regimes históricos.</p><p>Custódia estimada sobre a curva, sem preço de mercado ou taxa da instituição. A isenção considera só esta carteira; outros investimentos podem consumir o limite. Sem resgate antecipado, juros semestrais ou marcação a mercado.</p><p>Poupança: somente aniversários completos. Depósitos nos dias 29–31 têm aniversário no dia 1º do mês seguinte. O modo numérico usa meses aproximados.</p><p>Fontes: <a href="https://www.bcb.gov.br/estatisticas/remuneradepositospoupanca" target="_blank" rel="noreferrer">Banco Central</a>, <a href="https://www.tesourodireto.com.br/b/impostos-e-taxas-no-tesouro-direto" target="_blank" rel="noreferrer">Tesouro Direto</a> e <a href="https://www.fgc.org.br/sobre-garantia-fgc" target="_blank" rel="noreferrer">FGC</a>.</p></details></footer>
 </main>
 {#if abaixoDaTela&&calculo?.resultado}<button type="button" class="atalho-mobile" onclick={irAoResultado}>Você recebe {reais(calculo.resultado.liquido)} <span aria-hidden="true">↓</span></button>{/if}
 <style>

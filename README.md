@@ -61,8 +61,11 @@ Decisões que podem ser revistas e as fontes oficiais das tabelas: `docs/decisoe
 | `cd app && npm install` | Baixa o Tauri CLI (uma vez). |
 | `cd app && npm run tauri dev` | Abre o app de desktop em modo de desenvolvimento. |
 | `cd app && npm run tauri build -- --debug --no-bundle` | Atualiza o executável local com a interface embutida, sem gerar instalador. |
+| `npm --prefix app run instalador` | Gera a interface, o WASM e o instalador Windows; o caminho do .exe aparece ao fim em `app/src-tauri/target/release/bundle/nsis/`. |
 
 Neste PC, o atalho **Abrir Atlas Ferramentas** na pasta principal abre o executável compilado sem terminal ou servidor de desenvolvimento. Ele só recebe alterações depois de recompilar o app; o executável e o atalho não são distribuídos pelo Git.
+
+O instalador inclui o runtime WebView2 offline e pode ser distribuído sem Node, Rust ou internet no computador de destino. A primeira geração pode baixar ferramentas de empacotamento. Para quem receber o arquivo, consulte [instruções de instalação e remoção](docs/instalar.md). O fluxo manual de instalador no GitHub Actions gera um artefato; ele não publica arquivos.
 
 ## Identidade visual
 
