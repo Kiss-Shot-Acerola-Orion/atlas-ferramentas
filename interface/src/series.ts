@@ -1,5 +1,6 @@
 import type { Dados, Ponto } from "./calculo";
 export interface Serie { id:string; campo:keyof Ponto; nome:string; cor:string; marca:string; forma:string; liquido:number; diferenca:number; principal:boolean }
+export interface SerieCompleta extends Serie { dados:Dados; produto:string; pontosPorDia?:Map<number,Ponto> }
 const referencias = [
   {id:"poupanca",campo:"poupanca",nome:"Poupança",cor:"--serie-poupanca",marca:"■",forma:"quadrado"},
   {id:"tesouro_selic",campo:"tesouro_selic",nome:"Tesouro Selic",cor:"--serie-tesouro",marca:"▲",forma:"triangulo"},

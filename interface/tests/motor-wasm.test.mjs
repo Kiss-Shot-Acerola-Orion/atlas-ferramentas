@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import init, { simular, simular_produto, ErroCampo } from "../src/wasm/motor_wasm.js";
+import init, { simular, simular_produto, ErroCampo, limite_fgc, limite_isencao_custodia_selic } from "../src/wasm/motor_wasm.js";
 
 await init({ module_or_path: await readFile(new URL("../src/wasm/motor_wasm_bg.wasm", import.meta.url)) });
+
+test("A ponte transporta os limites das tabelas para os avisos", () => {
+  assert.equal(limite_fgc(), 250000);
+  assert.equal(limite_isencao_custodia_selic(), 10000);
+});
 
 function carteira(campos = {}) {
   const c = { produto: "cdb", indice: "prefixado", valor: "10000", aporte: "", prazo: "12", unidade: "meses", inicio: "", fim: "", taxa: "12", cdi: "13,65", ipca: "4,5", selic: "15", tr: "0", mensal: true, ...campos };

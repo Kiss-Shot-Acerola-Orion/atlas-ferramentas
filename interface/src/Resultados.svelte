@@ -4,12 +4,15 @@
   import Ajuda from "./Ajuda.svelte";
   import Evolucao from "./Evolucao.svelte";
   import Comparacao from "./Comparacao.svelte";
+  import TabelaComparacao from "./TabelaComparacao.svelte";
   import Inflacao from "./Inflacao.svelte";
   import TabelaMensal from "./TabelaMensal.svelte";
   import ValorAnimado from "./ValorAnimado.svelte";
+  import type { SerieCompleta } from "./series";
   let { r, nome, usaCdi, tesouro, temAportes, selic, inicio, campos }: { campos:Campos; r:Dados; nome:string; usaCdi:boolean; tesouro:boolean; temAportes:boolean; selic:boolean; inicio?:string } = $props();
   const ganho=$derived(r.liquido-r.aplicado);
   let segmentoAtivo=$state<number|null>(null);
+  let seriesCompartilhadas=$state<SerieCompleta[]>([]);
   const segmentos=$derived([
     {nome:"Ganho líquido",valor:Math.max(0,ganho),cor:"var(--accent)",texto:"var(--btn-text)"},
     {nome:"IR",valor:r.ir,cor:"var(--erro)",texto:"var(--bg)"},
@@ -58,8 +61,9 @@
     {:else}<p class="perda-explicita">{ganho<0?"Perda líquida de "+reais(-ganho)+". ":""}Não há rendimento líquido positivo para repartir.</p><p class="pequeno">Rendimento bruto: {reais(r.rendimento)} · Custódia: {reais(r.custodia)}</p>{/if}
   </section>
   {#if r.aviso}<p class="alerta" role="note">{r.aviso}</p>{/if}
-  <Evolucao {r} {nome} {campos}/>
-  <div class="colunas"><Comparacao {r} {nome}/><Inflacao {r} {temAportes}/></div>
+  <Evolucao {r} {nome} {campos} bind:seriesCompartilhadas/>
+  <div class="colunas"><Comparacao {r} series={seriesCompartilhadas}/><Inflacao {r} {temAportes}/></div>
+  <TabelaComparacao series={seriesCompartilhadas}/>
   <section class="equivalencia" aria-label="Taxa equivalente"><div class="cabecalho"><h2>Taxa equivalente</h2><Ajuda rotulo="taxa equivalente" texto="Iguala o saldo líquido do mesmo prazo e depósitos, considerando os impostos por parcela e a custódia original. É uma equivalência matemática: não garante oferta, liquidez ou prazo mínimo."/></div>
     {#if r.equivalente!==undefined}<p>{r.equivalente_isento?"Uma LCI/LCA":"Um CDB"} {r.equivalente_indexador==="prefixado"?"":"pagando "}<strong>{equivalente}</strong> teria o mesmo resultado.</p>
       {#if selic}<p class="nota">O modelo não oferece LCI/LCA atrelada à Selic; a equivalência usa o CDI como referência.</p>{/if}
@@ -69,6 +73,7 @@
   <TabelaMensal pontos={r.pontos} {inicio}/>
 </section>
 <style>
+  .detalhes dd{grid-template-columns:minmax(max-content,1fr) 2.5ch 8ch;white-space:nowrap;overflow-wrap:normal}.detalhes dd span{white-space:nowrap}
   dd{display:grid;grid-template-columns:minmax(0,1fr) 2ch 8ch}.inteiro{text-align:right}.unidade{padding-left:3px;text-align:left;font-size:12px;color:var(--muted)}
   .resultado{min-width:0}.resumo{padding:26px 28px;border:1px solid var(--line-2);border-radius:2px}.etiqueta{font:600 11px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--accent-text)}.valor-final{display:block;font:400 clamp(38px,5vw,56px)/1.1 var(--serif);color:var(--accent-text);margin:9px 0 14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:25px}.chip{border:1px solid var(--line-2);border-radius:2px;padding:6px 9px;font-size:12px}.chip strong{font-weight:600}.chip.perda{color:var(--erro)}.cabecalho-barra{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}.cabecalho-barra strong{font-weight:500}.cabecalho-barra span{font-size:12px;color:var(--muted)}.destino{display:block;width:100%;height:32px}.destino rect{cursor:pointer}.destino rect:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}.legenda-destino{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--muted);align-items:center}.legenda-destino button{display:inline-flex;gap:6px;align-items:center;font:inherit;border:0;background:transparent;padding:4px 0;color:inherit;cursor:pointer}.legenda-destino i{width:9px;height:9px;flex-shrink:0}.detalhe-segmento{margin-top:12px;font-size:13px}.perda-explicita{font-size:14px;color:var(--erro);margin-top:12px}.pequeno{font-size:12px;margin-top:8px;color:var(--muted)}.colunas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:24px;align-items:stretch}.equivalencia{padding:26px 0;border-bottom:1px solid var(--line)}.cabecalho{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:15px}h2{font-size:24px;line-height:1.2}.equivalencia p{font-size:14px}.equivalencia strong{color:var(--accent-text);font-weight:600}.equivalencia .nota{font-size:12px;color:var(--muted);margin-top:10px}.alerta{padding:14px 16px;border-left:3px solid var(--accent-text);background:var(--bg-2);font-size:14px;margin-top:16px}.detalhes{padding:16px 0}dl{margin:10px 0 0}dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}dt{display:flex;align-items:center;gap:8px;font-size:14px;flex:1 1 180px}dd{margin:0 0 0 auto;font-variant-numeric:tabular-nums;text-align:right;font-size:14px;overflow-wrap:anywhere;max-width:100%}@media(max-width:1250px){.colunas{grid-template-columns:1fr;gap:18px}}@media(max-width:650px){.resumo{padding:22px 20px}.chip{font-size:11px;padding:6px 8px}.chip:first-child{flex-basis:100%}.chips{gap:6px;margin-bottom:20px}.valor-final{font-size:45px}.cabecalho-barra span{width:100%}.colunas{gap:18px}}
 </style>

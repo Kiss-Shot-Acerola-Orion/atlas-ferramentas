@@ -4,6 +4,17 @@ use motor::calendario::Data;
 use motor::carteira::{self, Indexador, Indicadores, Pedido, Prazo, Produto};
 use wasm_bindgen::prelude::*;
 
+/// Limites das tabelas vigentes, disponibilizados para os avisos da interface.
+#[wasm_bindgen]
+pub fn limite_fgc() -> f64 {
+    motor::tabelas::FGC_POR_CONGLOMERADO
+}
+
+#[wasm_bindgen]
+pub fn limite_isencao_custodia_selic() -> f64 {
+    motor::tabelas::CUSTODIA_ISENCAO_SELIC
+}
+
 #[wasm_bindgen(getter_with_clone)]
 pub struct ResultadoCarteira {
     pub dias: u32,
