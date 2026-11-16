@@ -6,7 +6,7 @@ O Atlas Ferramentas é uma calculadora educativa: os resultados são simulaçõe
 2. Como esta versão ainda não tem assinatura digital, o Windows SmartScreen pode mostrar “O Windows protegeu o computador”. Se você confirmar a origem do arquivo e quiser continuar, selecione **Mais informações** e depois **Executar assim mesmo**.
 3. Siga as instruções na tela. O programa será instalado para o seu usuário e aparecerá no Menu Iniciar como **Atlas Ferramentas**.
 
-O instalador inclui o necessário para o aplicativo funcionar sem internet. A instalação não exige Node.js ou Rust. Os indicadores são valores de referência editáveis e não são atualizados automaticamente.
+O aplicativo funciona sem internet depois de instalado. Em computadores antigos que não tenham o WebView2, a instalação precisa de internet uma única vez para baixar esse componente. A instalação não exige Node.js ou Rust. Os indicadores são valores de referência editáveis e não são atualizados automaticamente.
 
 ## Desinstalar
 

@@ -65,7 +65,7 @@ Decisões que podem ser revistas e as fontes oficiais das tabelas: `docs/decisoe
 
 Neste PC, o atalho **Abrir Atlas Ferramentas** na pasta principal abre o executável compilado sem terminal ou servidor de desenvolvimento. Ele só recebe alterações depois de recompilar o app; o executável e o atalho não são distribuídos pelo Git.
 
-O instalador inclui o runtime WebView2 offline e pode ser distribuído sem Node, Rust ou internet no computador de destino. A primeira geração pode baixar ferramentas de empacotamento. Para quem receber o arquivo, consulte [instruções de instalação e remoção](docs/instalar.md). O fluxo manual de instalador no GitHub Actions gera um artefato; ele não publica arquivos.
+O instalador não exige Node ou Rust no computador de destino. Se o WebView2 estiver ausente, é necessária internet uma vez para instalá-lo; depois, o app funciona offline. A primeira geração pode baixar ferramentas de empacotamento. Para quem receber o arquivo, consulte [instruções de instalação e remoção](docs/instalar.md). O fluxo manual de instalador no GitHub Actions gera um artefato; ele não publica arquivos.
 
 ## Identidade visual
 
