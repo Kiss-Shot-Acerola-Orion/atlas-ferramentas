@@ -109,6 +109,9 @@
     if(i%12===0)return i/12+(i===12?" ano":" anos");
     return i<=24?i+(i===1?" mês":" meses"):(i/12).toLocaleString("pt-BR",{maximumFractionDigits:1})+" anos";
   }
+  // Em meses/anos não há data de aplicação: conta a partir de hoje.
+  const inicioData=$derived.by(()=>{if(campos.unidade==="datas")return Date.parse(campos.inicio+"T00:00:00Z");const h=new Date();return Date.UTC(h.getFullYear(),h.getMonth(),h.getDate());});
+  const data=(i:number)=>new Date(inicioData+r.pontos[i]!.dia*86400000).toLocaleDateString("pt-BR",{timeZone:"UTC"});
   function escolher(e:PointerEvent){
     const svg=e.currentTarget as SVGSVGElement, caixa=svg.getBoundingClientRect();
     const dia=Math.max(0,Math.min(1,(e.clientX-caixa.left-esquerda)/(caixa.width-esquerda-12)))*r.dias;
@@ -140,14 +143,14 @@
       </div>
     {/if}
   {/each}
-  <div class="opcoes"><div class="modos" role="group" aria-label="O que mostrar nos gráficos"><button type="button" aria-pressed={modo==="ganho"} onclick={()=>modo="ganho"}>Ganho líquido</button><button type="button" aria-pressed={modo==="saldo"} onclick={()=>modo="saldo"}>Saldo total</button></div><p class="periodo" aria-live="polite">{indice===ultimo?"Vencimento · ":""}{periodo(indice)}</p></div>
+  <div class="opcoes"><div class="modos" role="group" aria-label="O que mostrar nos gráficos"><button type="button" aria-pressed={modo==="ganho"} onclick={()=>modo="ganho"}>Ganho líquido</button><button type="button" aria-pressed={modo==="saldo"} onclick={()=>modo="saldo"}>Saldo total</button></div><p class="periodo" aria-live="polite">{indice===ultimo?"Vencimento · ":""}{periodo(indice)} · {data(indice)}</p></div>
   <div class="paineis">
     {#each series as serie,i (serie.id)}
       {@const w=Math.max(100,larguras[i]||400)}
       <section class="painel" class:principal={serie.principal} style:--cor-serie={"var("+serie.cor+")"} aria-label={serie.nome}>
         <div class="nome"><i aria-hidden="true">{serie.marca}</i><span>{serie.nome}</span>{#if serie.principal&&!r.referencia_igual}<small>Sua simulação</small>{/if}</div>
         <div class="valor"><strong>{reais(valor(atual,serie))}</strong><span>{modo==="ganho"?"de ganho líquido":"de saldo líquido"}</span></div>
-        <svg viewBox={"0 0 "+w+" "+(mini?116:180)} role="slider" tabindex="0" aria-label={"Período do gráfico de "+serie.nome} aria-valuemin="0" aria-valuemax={ultimo} aria-valuenow={indice} aria-valuetext={periodo(indice)+", "+reais(valor(atual,serie))}
+        <svg viewBox={"0 0 "+w+" "+(mini?130:194)} role="slider" tabindex="0" aria-label={"Período do gráfico de "+serie.nome} aria-valuemin="0" aria-valuemax={ultimo} aria-valuenow={indice} aria-valuetext={periodo(indice)+", "+data(indice)+", "+reais(valor(atual,serie))}
           onpointermove={e=>{if(e.pointerType==="mouse"||e.buttons)escolher(e);}} onpointerdown={e=>{e.currentTarget.setPointerCapture(e.pointerId);escolher(e);}} onkeydown={teclado}>
           {#each dominio.marcas as n}<line x1={esquerda} x2={w-12} y1={y(n)} y2={y(n)} stroke="var(--line)"/>{#if !mini}<text x="41" y={y(n)+4} text-anchor="end">{compacto(n)}</text>{/if}{/each}
           {#if modo==="saldo"}<path d={depositos(w)} fill="var(--line)" opacity=".7"/>{/if}
@@ -160,7 +163,7 @@
             {:else if serie.forma==="losango"}<path d={"M"+x(indice,w)+" "+(y(valor(atual,serie))-5)+"l5 5l-5 5l-5 -5Z"}/>
             {:else}<circle cx={x(indice,w)} cy={y(valor(atual,serie))} r="4.5"/>{/if}
           </g>
-          {#each [...new Set(mini?[0,ultimo]:[0,Math.floor(ultimo/2),ultimo])] as marco}<text x={x(marco,w)} y={mini?108:168} text-anchor={marco===0?"start":marco===ultimo?"end":"middle"}>{periodo(marco)}</text>{/each}
+          {#each [...new Set(mini?[0,ultimo]:[0,Math.floor(ultimo/2),ultimo])] as marco}<text x={x(marco,w)} y={mini?108:168} text-anchor={marco===0?"start":marco===ultimo?"end":"middle"}>{periodo(marco)}<tspan x={x(marco,w)} dy="14">{data(marco)}</tspan></text>{/each}
         </svg>
         {#each avisos(serie) as aviso}<p class="aviso-painel">{aviso.curto} <Ajuda rotulo={aviso.curto+" de "+serie.nome} texto={aviso.texto}/></p>{/each}
       </section>
