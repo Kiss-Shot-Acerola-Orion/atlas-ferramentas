@@ -57,6 +57,8 @@ Decisões que podem ser revistas e as fontes oficiais das tabelas: `docs/decisoe
 | `cd interface && npm run dev` | Compila o WASM e abre a interface no navegador (http://localhost:5173). |
 | `cd interface && npm run build` | Compila o WASM e gera a interface final em `interface/dist`. |
 | `cd interface && npm run test:wasm` | Após o build, testa o WASM real no Node, incluindo valores de referência e entradas inválidas. |
+| `cd interface && npm run test:indicadores` | Testa a coleta, o descarte de datas futuras e a validação dos indicadores do BCB. |
+| `node scripts/atualizar-indicadores.mjs` | Consulta as 4 séries no Banco Central e atualiza `dados/indicadores.json` se houver novidade. |
 | `cd interface && npm run check` | Confere os tipos dos arquivos TypeScript. |
 | `cd app && npm install` | Baixa o Tauri CLI (uma vez). |
 | `cd app && npm run tauri dev` | Abre o app de desktop em modo de desenvolvimento. |

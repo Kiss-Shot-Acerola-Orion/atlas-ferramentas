@@ -1,0 +1,35 @@
+name: Atualizar indicadores (BCB)
+
+on:
+  schedule:
+    # Todos os dias úteis às 09h30 de Brasília (12h30 UTC).
+    - cron: "30 12 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Consultar séries do Banco Central
+        run: node scripts/atualizar-indicadores.mjs
+      - name: Validar resultado com os testes automáticos
+        run: npm run test:indicadores
+        working-directory: interface
+      - name: Salvar no repositório se houver mudança
+        run: |
+          if git diff --quiet dados/indicadores.json; then
+            echo "Sem novidades em dados/indicadores.json."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados/indicadores.json
+          git commit -m "Indicadores: atualiza dados do Banco Central"
+          git push

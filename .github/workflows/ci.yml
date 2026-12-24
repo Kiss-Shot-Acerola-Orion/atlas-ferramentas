@@ -37,5 +37,7 @@ jobs:
         working-directory: interface
       - run: npm run test:wasm
         working-directory: interface
+      - run: npm run test:indicadores
+        working-directory: interface
       - run: npm run check
         working-directory: interface
